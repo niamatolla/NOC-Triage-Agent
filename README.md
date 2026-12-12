@@ -6,4 +6,6 @@ The eval and the guardrail are the point, not the agent: anyone can get an LLM t
 
 **Status:** Work in progress. 
 
-**Stack:** Python, FastAPI, Docker,FAISS, hand-rolled tool-calling loop (no agent framework)
+**Stack:** Python, FastAPI, Docker, FAISS, hand-rolled tool-calling loop (no agent framework)
+
+**License:** MIT
