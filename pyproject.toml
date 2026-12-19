@@ -1,0 +1,21 @@
+[project]
+name = "noc-triage"
+version = "0.1.0"
+description = "Containerised NOC incident-triage agent with an eval harness and guardrail layer."
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi",
+  "uvicorn[standard]",
+  "openai",
+  "faiss-cpu",
+  "pydantic",
+  "pyyaml",
+  "python-dotenv",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
