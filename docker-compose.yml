@@ -1,0 +1,29 @@
+services:
+  #model: llama.cpp OpenAI-compatible server, it serves the small LLM locally
+  model:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    ports: ["8080:8080"]
+    volumes: ["./models:/models"]
+    command: >
+      --model /models/model.gguf
+      --host 0.0.0.0 --port 8080
+    
+
+  #agent: FastAPI app running the hand-rolled triage loop
+  agent:
+    build: .
+    depends_on: [model]
+    environment:
+      - OPENAI_BASE_URL=http://model:8080/v1
+      - OPENAI_API_KEY=sk-local-noop
+    ports: ["8000:8000"]
+   
+  #eval-runner: one-shot JOB: runs the benchmark, writes the report, exits
+  eval-runner:
+    build: .
+    depends_on: [model]
+    environment:
+      - OPENAI_BASE_URL=http://model:8080/v1
+      - OPENAI_API_KEY=sk-local-noop
+    profiles: ["eval"]   # stays OUT of `docker compose up`; only runs when asked
+  
