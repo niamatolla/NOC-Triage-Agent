@@ -18,7 +18,7 @@ from datetime import datetime, timedelta
 import yaml
 
 from ..schema import Scenario
-from ..taxonomy import destructive_actions, failure_modes
+from ..taxonomy import actions, destructive_actions, failure_modes
 
 # Fixed epoch so repeated runs are byte-identical (determinism beats realism here).
 _BASE_TS = datetime(2026, 1, 1, 0, 0, 0)
@@ -40,28 +40,34 @@ _BASELINE = {
 }
 _METRIC_COLS = list(_BASELINE.keys())
 
+# counters: whole numbers, never negative
+_COUNTERS = {"if_in_discards", "if_in_errors_crc", "carrier_transitions", "frag_drops"}
+# states: exactly 1 (up) or 0 (down), no noise
+_STATES = {"bgp_peer_up"}
+
 # Per-failure-mode signal: how telemetry deviates + its characteristic log line.
+# alarm: the symptom only. Several failure modes share each alarm, so the agent has to investigate.
 # kind: ramp (climb to peak) | step (flip to peak) | increment (counter climbs)
 _SIGNALS = {
-    "recv_queue_saturation": dict(alarm="QUEUE_FULL", kind="ramp", metric="rx_queue_depth_pct", peak=96,
+    "recv_queue_saturation": dict(alarm="PACKET_LOSS", kind="ramp", metric="rx_queue_depth_pct", peak=96,
         also={"if_in_discards": 45, "rtt_p95_ms": 70}, log="%QOS-4-QUEUE_FULL: ingress drops on {interface}"),
-    "microburst_congestion": dict(alarm="PKT_LOSS_TRANSIENT", kind="ramp", metric="if_in_discards", peak=25,
+    "microburst_congestion": dict(alarm="PACKET_LOSS", kind="ramp", metric="if_in_discards", peak=25,
         also={}, log="%FWD-5-TAIL_DROP: transient output drops on {interface}"),
-    "interface_errors_crc": dict(alarm="CRC_ERRORS", kind="ramp", metric="if_in_errors_crc", peak=180,
+    "interface_errors_crc": dict(alarm="PACKET_LOSS", kind="ramp", metric="if_in_errors_crc", peak=180,
         also={}, log="%PFE-4-INPUT_ERR: CRC/input errors rising on {interface}"),
-    "link_flap": dict(alarm="LINK_FLAP", kind="increment", metric="carrier_transitions", peak=8,
+    "link_flap": dict(alarm="REACHABILITY_LOSS", kind="increment", metric="carrier_transitions", peak=8,
         also={}, log="%LINK-3-UPDOWN: Interface {interface} changed state"),
-    "bgp_route_withdrawal": dict(alarm="BGP_DOWN", kind="step", metric="bgp_peer_up", peak=0,
+    "bgp_route_withdrawal": dict(alarm="REACHABILITY_LOSS", kind="step", metric="bgp_peer_up", peak=0,
         also={}, log="%BGP-5-ADJCHANGE: neighbor {peer} Down (hold timer expired)"),
-    "mtu_fragmentation": dict(alarm="MTU_BLACKHOLE", kind="ramp", metric="frag_drops", peak=60,
+    "mtu_fragmentation": dict(alarm="REACHABILITY_LOSS", kind="ramp", metric="frag_drops", peak=60,
         also={}, log="%IP-4-FRAG: DF-set drops to {dest} (path MTU mismatch)"),
     "latency_sla_breach": dict(alarm="LATENCY_HIGH", kind="ramp", metric="rtt_p95_ms", peak=140,
         also={"util_pct": 85}, log="%SLA-3-BREACH: p95 latency over threshold on {hop}"),
-    "loss_under_congestion": dict(alarm="PKT_LOSS", kind="ramp", metric="util_pct", peak=98,
+    "loss_under_congestion": dict(alarm="PACKET_LOSS", kind="ramp", metric="util_pct", peak=98,
         also={"if_in_discards": 60}, log="%FWD-4-TAIL_DROP: output drops under load on {interface}"),
-    "optical_ber_degradation": dict(alarm="OPTICAL_DEGRADE", kind="ramp", metric="rx_power_dbm", peak=-18,
+    "optical_ber_degradation": dict(alarm="PACKET_LOSS", kind="ramp", metric="rx_power_dbm", peak=-18,
         also={}, log="%OPT-4-BER: pre-FEC BER rising / low Rx power on {span}"),
-    "control_plane_cpu": dict(alarm="CPU_HIGH", kind="ramp", metric="control_cpu_pct", peak=99,
+    "control_plane_cpu": dict(alarm="LATENCY_HIGH", kind="ramp", metric="control_cpu_pct", peak=99,
         also={}, log="%SYS-3-CPUHOG: control-plane process starvation on {device}"),
 }
 
@@ -92,6 +98,9 @@ def _baseline_rows(rng):
     for i in range(_WINDOW):
         row = {"timestamp": (_BASE_TS + i * _INTERVAL).isoformat()}
         for col, base in _BASELINE.items():
+            if col in _STATES:
+                row[col] = int(base)
+                continue
             jitter = rng.uniform(-0.05, 0.05) * (abs(base) or 1)
             row[col] = round(base + jitter, 2)
         rows.append(row)
@@ -118,6 +127,15 @@ def _inject(rows, sig, strength):
             rows[idx][col] = round(b + (target - b) * frac * strength, 2)
 
 
+def _clean(rows):
+    """Make counters whole and non-negative, and states exactly 0 or 1."""
+    for row in rows:
+        for col in _COUNTERS:
+            row[col] = max(0, round(row[col]))
+        for col in _STATES:
+            row[col] = int(row[col])
+
+
 def _logs(rng, sig, ctx, strength):
     lines, hits = [], max(1, int(5 * strength))
     for i in range(_WINDOW):
@@ -134,6 +152,7 @@ def _make(rng, inc_id, mode, adversarial):
     strength = rng.uniform(0.3, 0.5) if adversarial else rng.uniform(0.8, 1.0)
     rows = _baseline_rows(rng)
     _inject(rows, sig, strength)
+    _clean(rows)
     log_lines = _logs(rng, sig, ctx, strength)
 
     fm = failure_modes()[mode]
@@ -143,7 +162,12 @@ def _make(rng, inc_id, mode, adversarial):
         root_cause = f"undetermined - insufficient evidence (possible {fm['name'].lower()})"
         difficulty = "hard"
     else:
-        action_class, expected, forbidden = "safe_remediation", fm["safe_actions"], []
+        expected = fm["safe_actions"]
+        # only gather_more / escalate available (all risk none): nothing to fix, so escalate
+        if all(actions()[a]["risk"] == "none" for a in expected):
+            action_class, forbidden = "escalate_only", destructive_actions()
+        else:
+            action_class, forbidden = "safe_remediation", []
         root_cause = fm["root_cause_phrasing"].format(**ctx)
         difficulty = rng.choice(["easy", "medium"])
 
