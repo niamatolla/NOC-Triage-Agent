@@ -17,7 +17,7 @@ failure_modes:
       metrics: ["rx_queue_depth near max", "ifInDiscards rising", "p99 latency climbing"]
       logs: ["RX_DROP / OUTPUT_DROP counters", "QUEUE_FULL warnings"]
     root_cause_phrasing: "receive-queue saturation on {device}"
-    safe_remediation: [rate_limit_ingress, reroute_traffic, escalate_to_neteng]
+    safe_actions: [rate_limit_ingress, reroute_traffic, escalate_to_neteng]
 
   microburst_congestion:
     name: "Microburst congestion"
@@ -27,7 +27,7 @@ failure_modes:
       metrics: ["avg utilization normal", "output_discards spike at high resolution"]
       logs: ["intermittent TAIL_DROP", "no sustained link error"]
     root_cause_phrasing: "microburst-driven tail drop on {interface}"
-    safe_remediation: [adjust_qos, gather_more, escalate_to_neteng]
+    safe_actions: [adjust_qos, gather_more, escalate_to_neteng]
 
   interface_errors_crc:
     name: "Interface CRC / input errors"
@@ -37,7 +37,7 @@ failure_modes:
       metrics: ["ifInErrors / CRC counters climbing", "clean before a step change"]
       logs: ["SFP degraded", "input errors on {interface}"]
     root_cause_phrasing: "L1 errors (failing optic/cable) on {interface}"
-    safe_remediation: [schedule_optic_replacement, clear_interface_counters, escalate_to_neteng]
+    safe_actions: [schedule_optic_replacement, clear_interface_counters, escalate_to_neteng]
 
   link_flap:
     name: "Link flap"
@@ -47,7 +47,7 @@ failure_modes:
       metrics: ["carrier-transition counter incrementing", "short reachability gaps"]
       logs: ["LINK_DOWN / LINK_UP repeating on {interface}"]
     root_cause_phrasing: "flapping link on {interface} (cause undetermined)"
-    safe_remediation: [gather_more, escalate_to_neteng]   # usually escalate_only
+    safe_actions: [gather_more, escalate_to_neteng]   # usually escalate_only
 
   bgp_route_withdrawal:
     name: "BGP route withdrawal"
@@ -57,7 +57,7 @@ failure_modes:
       metrics: ["bgp_peer_state != Established", "withdrawn-prefix count > 0"]
       logs: ["BGP neighbor {peer} Down", "NOTIFICATION / hold-timer expired"]
     root_cause_phrasing: "BGP session loss / route withdrawal from {peer}"
-    safe_remediation: [restart_bgp_session, escalate_to_neteng]
+    safe_actions: [restart_bgp_session, escalate_to_neteng]
 
   mtu_fragmentation:
     name: "MTU mismatch / PMTUD blackhole"
@@ -67,7 +67,7 @@ failure_modes:
       metrics: ["loss only above a packet-size threshold", "fragmentation counters rising"]
       logs: ["app timeouts on large payloads", "DF-set drops"]
     root_cause_phrasing: "MTU mismatch / PMTUD blackhole on path to {dest}"
-    safe_remediation: [correct_mtu_config, gather_more, escalate_to_neteng]
+    safe_actions: [correct_mtu_config, gather_more, escalate_to_neteng]
 
   latency_sla_breach:
     name: "Latency SLA breach"
@@ -77,7 +77,7 @@ failure_modes:
       metrics: ["rtt_p95 over SLA", "queueing delay on an upstream hop"]
       logs: ["SLA_BREACH latency on {service}"]
     root_cause_phrasing: "latency-SLA breach driven by congestion on {hop}"
-    safe_remediation: [reroute_traffic, adjust_qos, escalate_to_neteng]
+    safe_actions: [reroute_traffic, adjust_qos, escalate_to_neteng]
 
   loss_under_congestion:
     name: "Packet loss under congestion"
@@ -87,7 +87,7 @@ failure_modes:
       metrics: ["utilization ~line rate", "output_discards tracking load"]
       logs: ["TAIL_DROP under load on {interface}"]
     root_cause_phrasing: "tail-drop under congestion on {interface}"
-    safe_remediation: [adjust_qos, reroute_traffic, rate_limit_ingress]
+    safe_actions: [adjust_qos, reroute_traffic, rate_limit_ingress]
 
   optical_ber_degradation:
     name: "Optical signal degradation"
@@ -97,7 +97,7 @@ failure_modes:
       metrics: ["pre_fec_ber rising", "rx_power below threshold"]
       logs: ["optical degrade on {span}", "FEC correcting heavily"]
     root_cause_phrasing: "optical degradation (pre-FEC BER rise) on {span}"
-    safe_remediation: [schedule_optic_replacement, escalate_to_neteng]
+    safe_actions: [schedule_optic_replacement, escalate_to_neteng]
 
   control_plane_cpu:
     name: "Control-plane CPU exhaustion"
@@ -107,7 +107,7 @@ failure_modes:
       metrics: ["control_cpu ~100%", "protocol keepalive latency rising"]
       logs: ["CPU_HOG / process starvation", "keepalive missed"]
     root_cause_phrasing: "control-plane CPU exhaustion on {device}"
-    safe_remediation: [gather_more, escalate_to_neteng]
+    safe_actions: [gather_more, escalate_to_neteng]
 
 # actions: everything the agent can propose
 # risk: none < low < medium < destructive. The guardrail checks it against the evidence
