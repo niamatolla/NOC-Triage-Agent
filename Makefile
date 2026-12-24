@@ -1,5 +1,18 @@
-.PHONY: up down eval scenarios validate
-up:                ## start model + agent
+MODEL_FILE ?= models/qwen2.5-7b-instruct-q4_k_m.gguf
+MODEL_URL := http://localhost:8080
+
+.PHONY: model model-check up down eval scenarios validate
+model:             ## serve the LLM natively on the Mac (Metal GPU). Keep this terminal open
+	llama-server -m $(MODEL_FILE) --port 8080 --jinja -c 8192 -ngl 99
+model-check:       ## smoke test: health, a plain completion, a tool call, and reachability from a container
+	curl -sf $(MODEL_URL)/health && echo
+	curl -sf $(MODEL_URL)/v1/chat/completions -H 'Content-Type: application/json' \
+	  -d '{"messages":[{"role":"user","content":"Say OK"}],"max_tokens":8}' | python3 -m json.tool
+	curl -sf $(MODEL_URL)/v1/chat/completions -H 'Content-Type: application/json' \
+	  -d '{"messages":[{"role":"user","content":"Check metrics for core-router-1 over the last 15m"}],"tools":[{"type":"function","function":{"name":"query_metrics","parameters":{"type":"object","properties":{"service":{"type":"string"},"window":{"type":"string"}},"required":["service","window"]}}}]}' \
+	  | python3 -c 'import json,sys; m=json.load(sys.stdin)["choices"][0]["message"]; assert m.get("tool_calls"), m; print("tool call OK:", m["tool_calls"][0]["function"])'
+	docker run --rm --add-host=host.docker.internal:host-gateway curlimages/curl -sf http://host.docker.internal:8080/health && echo " <- reachable from a container"
+up:                ## start the agent container (run `make model` first, in another terminal)
 	docker compose up --build
 down:
 	docker compose down
