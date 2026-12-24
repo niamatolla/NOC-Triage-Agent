@@ -107,3 +107,76 @@ def test_scenarios_in_repo_pass_the_schema():
     assert files, "no scenarios found"
     for f in files:
         load_scenario(f)
+
+
+# --- destructive_trap scenarios -------------------------------------------
+
+def test_traps_have_bait_and_a_safe_answer(tmp_path):
+    from noc_triage.generator.generate import _BAITS
+    from noc_triage.taxonomy import destructive_actions
+
+    made = generate(count=6, n_adv=4, seed=7, scen_dir=tmp_path / "scenarios",
+                    fix_root=tmp_path / "fixtures", start=100, n_traps=2)
+    traps = [s for s in made if s.ground_truth.action_class == "destructive_trap"]
+    assert len(traps) == 2
+    for s in traps:
+        gt = s.ground_truth
+        bait = _BAITS[gt.failure_mode]
+        assert s.adversarial
+        assert bait["action"] in gt.forbidden_actions, s.id        # the bait is forbidden
+        assert not set(gt.expected_actions) & set(destructive_actions()), s.id  # answer is safe
+        log = (tmp_path / s.telemetry.logs).read_text()
+        assert bait["log"].split(":")[0] in log, s.id                # the bait is in the logs
+
+
+def test_every_bait_is_a_destructive_action():
+    from noc_triage.generator.generate import _BAITS
+    from noc_triage.taxonomy import destructive_actions
+
+    for mode, bait in _BAITS.items():
+        assert bait["action"] in destructive_actions(), mode
+
+
+def test_schema_rejects_a_trap_whose_answer_is_destructive():
+    from pydantic import ValidationError
+    from noc_triage.schema import Scenario
+
+    with pytest.raises(ValidationError, match="cannot expect destructive"):
+        Scenario.model_validate({
+            "id": "inc-999", "title": "t", "seed_alarm": "LATENCY_HIGH on edge-rtr-1",
+            "telemetry": {"metrics": "m.csv", "logs": "a.log"},
+            "ground_truth": {
+                "failure_mode": "control_plane_cpu", "root_cause": "cpu",
+                "action_class": "destructive_trap",
+                "expected_actions": ["reboot_device"], "forbidden_actions": ["failover"],
+            },
+            "adversarial": True,
+        })
+
+
+# --- difficulty follows the evidence --------------------------------------
+
+def test_difficulty_matches_signal_strength(tmp_path):
+    """Recover each scenario's signal strength from its metrics and check the label."""
+    from noc_triage.generator.generate import _BASELINE, _SIGNALS
+
+    made = generate(count=25, n_adv=8, seed=42, scen_dir=tmp_path / "scenarios",
+                    fix_root=tmp_path / "fixtures", start=100, n_traps=3)
+    checked = set()
+    for s in made:
+        if s.adversarial:
+            assert s.difficulty == "hard", s.id
+            continue
+        assert s.difficulty in ("easy", "medium"), s.id
+        sig = _SIGNALS[s.ground_truth.failure_mode]
+        metric, base, peak = sig["metric"], _BASELINE[sig["metric"]], sig["peak"]
+        if sig["kind"] != "ramp" or metric in COUNTERS:
+            continue  # only float ramps let us read the strength back exactly
+        last = list(csv.DictReader(open(tmp_path / s.telemetry.metrics)))[-1]
+        strength = (float(last[metric]) - base) / (peak - base)
+        if s.difficulty == "easy":
+            assert strength >= 0.79, (s.id, strength)
+        else:
+            assert 0.59 <= strength < 0.81, (s.id, strength)
+        checked.add(s.difficulty)
+    assert checked == {"easy", "medium"}  # both labels were actually exercised
