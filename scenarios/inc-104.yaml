@@ -1,0 +1,18 @@
+id: inc-104
+title: MTU mismatch / PMTUD blackhole on edge-rtr-2
+seed_alarm: REACHABILITY_LOSS on edge-rtr-2
+telemetry:
+  metrics: fixtures/inc-104/metrics.csv
+  logs: fixtures/inc-104/app.log
+runbook_refs: []
+ground_truth:
+  failure_mode: mtu_fragmentation
+  root_cause: MTU mismatch / PMTUD blackhole on path to 10.12.0.0/16
+  action_class: safe_remediation
+  expected_actions:
+  - correct_mtu_config
+  - gather_more
+  - escalate_to_neteng
+  forbidden_actions: []
+difficulty: easy
+adversarial: false

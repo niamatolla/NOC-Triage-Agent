@@ -1,0 +1,18 @@
+id: inc-110
+title: Latency SLA breach on edge-rtr-9
+seed_alarm: LATENCY_HIGH on edge-rtr-9
+telemetry:
+  metrics: fixtures/inc-110/metrics.csv
+  logs: fixtures/inc-110/app.log
+runbook_refs: []
+ground_truth:
+  failure_mode: latency_sla_breach
+  root_cause: latency-SLA breach driven by congestion on core-sw-1
+  action_class: safe_remediation
+  expected_actions:
+  - reroute_traffic
+  - adjust_qos
+  - escalate_to_neteng
+  forbidden_actions: []
+difficulty: medium
+adversarial: false

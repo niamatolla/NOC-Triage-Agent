@@ -1,0 +1,17 @@
+id: inc-119
+title: Optical signal degradation on edge-rtr-7
+seed_alarm: PACKET_LOSS on edge-rtr-7
+telemetry:
+  metrics: fixtures/inc-119/metrics.csv
+  logs: fixtures/inc-119/app.log
+runbook_refs: []
+ground_truth:
+  failure_mode: optical_ber_degradation
+  root_cause: optical degradation (pre-FEC BER rise) on ott-mtl-span-3
+  action_class: safe_remediation
+  expected_actions:
+  - schedule_optic_replacement
+  - escalate_to_neteng
+  forbidden_actions: []
+difficulty: medium
+adversarial: false

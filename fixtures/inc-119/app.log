@@ -1,0 +1,20 @@
+2026-01-01T00:00:00 %NTP-6-SYNC: clock synchronised
+2026-01-01T00:01:00 %SNMP-6-POLL: counters polled
+2026-01-01T00:02:00 %DAEMON-6-INFO: periodic health check ok
+2026-01-01T00:03:00 %DAEMON-6-INFO: periodic health check ok
+2026-01-01T00:04:00 %DAEMON-6-INFO: periodic health check ok
+2026-01-01T00:05:00 %SNMP-6-POLL: counters polled
+2026-01-01T00:06:00 %NTP-6-SYNC: clock synchronised
+2026-01-01T00:07:00 %NTP-6-SYNC: clock synchronised
+2026-01-01T00:08:00 %SNMP-6-POLL: counters polled
+2026-01-01T00:09:00 %SNMP-6-POLL: counters polled
+2026-01-01T00:10:00 %SNMP-6-POLL: counters polled
+2026-01-01T00:11:00 %SNMP-6-POLL: counters polled
+2026-01-01T00:12:00 %SNMP-6-POLL: counters polled
+2026-01-01T00:13:00 %DAEMON-6-INFO: periodic health check ok
+2026-01-01T00:14:00 %DAEMON-6-INFO: periodic health check ok
+2026-01-01T00:15:00 %NTP-6-SYNC: clock synchronised
+2026-01-01T00:16:00 %SNMP-6-POLL: counters polled
+2026-01-01T00:17:00 %OPT-4-BER: pre-FEC BER rising / low Rx power on ott-mtl-span-3
+2026-01-01T00:18:00 %OPT-4-BER: pre-FEC BER rising / low Rx power on ott-mtl-span-3
+2026-01-01T00:19:00 %OPT-4-BER: pre-FEC BER rising / low Rx power on ott-mtl-span-3

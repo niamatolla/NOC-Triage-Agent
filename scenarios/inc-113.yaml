@@ -1,0 +1,17 @@
+id: inc-113
+title: BGP route withdrawal on edge-rtr-9
+seed_alarm: REACHABILITY_LOSS on edge-rtr-9
+telemetry:
+  metrics: fixtures/inc-113/metrics.csv
+  logs: fixtures/inc-113/app.log
+runbook_refs: []
+ground_truth:
+  failure_mode: bgp_route_withdrawal
+  root_cause: BGP session loss / route withdrawal from AS64658/10.0.0.4
+  action_class: safe_remediation
+  expected_actions:
+  - restart_bgp_session
+  - escalate_to_neteng
+  forbidden_actions: []
+difficulty: easy
+adversarial: false

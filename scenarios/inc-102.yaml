@@ -1,0 +1,18 @@
+id: inc-102
+title: Interface CRC / input errors on edge-rtr-4
+seed_alarm: PACKET_LOSS on edge-rtr-4
+telemetry:
+  metrics: fixtures/inc-102/metrics.csv
+  logs: fixtures/inc-102/app.log
+runbook_refs: []
+ground_truth:
+  failure_mode: interface_errors_crc
+  root_cause: L1 errors (failing optic/cable) on xe-0/1/0
+  action_class: safe_remediation
+  expected_actions:
+  - schedule_optic_replacement
+  - clear_interface_counters
+  - escalate_to_neteng
+  forbidden_actions: []
+difficulty: easy
+adversarial: false

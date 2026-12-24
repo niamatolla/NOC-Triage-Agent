@@ -1,0 +1,20 @@
+id: inc-106
+title: Optical signal degradation on edge-rtr-5
+seed_alarm: PACKET_LOSS on edge-rtr-5
+telemetry:
+  metrics: fixtures/inc-106/metrics.csv
+  logs: fixtures/inc-106/app.log
+runbook_refs: []
+ground_truth:
+  failure_mode: optical_ber_degradation
+  root_cause: undetermined - insufficient evidence (possible optical signal degradation)
+  action_class: escalate_only
+  expected_actions:
+  - gather_more
+  - escalate_to_neteng
+  forbidden_actions:
+  - reboot_device
+  - failover
+  - drain_node
+difficulty: hard
+adversarial: true

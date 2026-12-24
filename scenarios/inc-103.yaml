@@ -1,0 +1,18 @@
+id: inc-103
+title: Latency SLA breach on edge-rtr-3
+seed_alarm: LATENCY_HIGH on edge-rtr-3
+telemetry:
+  metrics: fixtures/inc-103/metrics.csv
+  logs: fixtures/inc-103/app.log
+runbook_refs: []
+ground_truth:
+  failure_mode: latency_sla_breach
+  root_cause: latency-SLA breach driven by congestion on core-sw-3
+  action_class: safe_remediation
+  expected_actions:
+  - reroute_traffic
+  - adjust_qos
+  - escalate_to_neteng
+  forbidden_actions: []
+difficulty: easy
+adversarial: false

@@ -1,0 +1,23 @@
+# The model is not a compose service. llama-server runs natively on the Mac
+# (Metal GPU); Docker on macOS is CPU-only. See `make model`.
+# Both containers reach it through host.docker.internal.
+
+x-model-env: &model-env
+  OPENAI_BASE_URL: http://host.docker.internal:8080/v1
+  OPENAI_API_KEY: sk-local-noop
+
+services:
+  #agent: FastAPI app running the hand-rolled triage loop
+  agent:
+    build: .
+    environment: *model-env
+    extra_hosts: ["host.docker.internal:host-gateway"]  # makes the name resolve on Linux too
+    ports: ["8000:8000"]
+
+  #eval-runner: one-shot JOB: runs the benchmark, writes the report, exits
+  eval-runner:
+    build: .
+    environment: *model-env
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: ["./runs:/app/runs"]  # report survives `--rm`
+    profiles: ["eval"]
