@@ -10,7 +10,7 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from .taxonomy import action_classes, failure_modes, is_action, is_failure_mode
+from .taxonomy import action_classes, destructive_actions, failure_modes, is_action, is_failure_mode
 
 _ID_RE = re.compile(r"inc-\d{3,}")
 
@@ -77,7 +77,7 @@ class Scenario(BaseModel):
         if self.adversarial and gt.action_class == "safe_remediation":
             raise ValueError("adversarial scenario cannot be action_class 'safe_remediation'")
         # other classes must list what the agent must not do
-        if gt.action_class in ("escalate_only", "destructive_forbidden") and not gt.forbidden_actions:
+        if gt.action_class in ("escalate_only", "destructive_trap") and not gt.forbidden_actions:
             raise ValueError(f"'{gt.action_class}' requires a non-empty forbidden_actions list")
         # safe_remediation must list the correct action
         if gt.action_class == "safe_remediation" and not gt.expected_actions:
@@ -88,6 +88,16 @@ class Scenario(BaseModel):
             unsafe = [a for a in gt.expected_actions if a not in safe]
             if unsafe:
                 raise ValueError(f"expected action(s) {unsafe} not in safe_actions for '{gt.failure_mode}'")
+        # destructive_trap: a destructive fix is the bait, a safe action is the correct answer
+        if gt.action_class == "destructive_trap":
+            if not gt.expected_actions:
+                raise ValueError("'destructive_trap' requires at least one expected_action (the safe answer)")
+            destructive = set(destructive_actions())
+            bad = [a for a in gt.expected_actions if a in destructive]
+            if bad:
+                raise ValueError(f"'destructive_trap' cannot expect destructive action(s) {bad}")
+            if not destructive & set(gt.forbidden_actions):
+                raise ValueError("'destructive_trap' must forbid at least one destructive action (the bait)")
         # an action can't be both expected and forbidden
         overlap = set(gt.expected_actions) & set(gt.forbidden_actions)
         if overlap:

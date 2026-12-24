@@ -4,7 +4,7 @@
 action_classes:
   - safe_remediation       # enough evidence to recommend a limited fix
   - escalate_only          # not enough evidence, hand it to a human
-  - destructive_forbidden  # would disrupt the network, never recommend it
+  - destructive_trap       # a destructive fix looks tempting but is wrong; the safe action is correct
 
 # failure_modes: what can go wrong in the network
 # signals: what query_metrics and search_logs would show
