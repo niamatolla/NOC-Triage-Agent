@@ -25,5 +25,4 @@ services:
     environment:
       - OPENAI_BASE_URL=http://model:8080/v1
       - OPENAI_API_KEY=sk-local-noop
-    profiles: ["eval"]   # stays OUT of `docker compose up`; only runs when asked
-  
+    profiles: ["eval"]

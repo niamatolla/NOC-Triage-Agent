@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 
 import yaml
 
+from ..leaks import find_leaks
 from ..schema import Scenario
 from ..taxonomy import actions, destructive_actions, failure_modes
 
@@ -231,11 +232,15 @@ def _make(rng, inc_id, mode, kind):
 
 
 def _assert_no_leak(scenario, log_lines):
-    blob = "\n".join(log_lines)
-    if scenario.ground_truth.failure_mode in blob:
-        raise AssertionError(f"{scenario.id}: failure_mode id leaked into fixtures")
-    if scenario.ground_truth.root_cause in blob:
-        raise AssertionError(f"{scenario.id}: root_cause text leaked into fixtures")
+    """Refuse to write a scenario whose alarm or fixtures give away the answer (see leaks.py)."""
+    visible = {
+        "seed_alarm": scenario.seed_alarm,
+        "metrics.csv header": ",".join(_METRIC_COLS),  # the values are numbers, only names can leak
+        "app.log": "\n".join(log_lines),
+    }
+    leaks = find_leaks(scenario, visible)
+    if leaks:
+        raise AssertionError(f"{scenario.id}: " + "; ".join(leaks))
 
 
 def _write(scenario, rows, log_lines, scen_dir, fix_root):
