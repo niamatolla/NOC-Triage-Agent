@@ -1,0 +1,20 @@
+id: inc-118
+title: Control-plane CPU exhaustion on edge-rtr-4
+seed_alarm: LATENCY_HIGH on edge-rtr-4
+telemetry:
+  metrics: fixtures/inc-118/metrics.csv
+  logs: fixtures/inc-118/app.log
+runbook_refs: []
+ground_truth:
+  failure_mode: control_plane_cpu
+  root_cause: undetermined - insufficient evidence (possible control-plane cpu exhaustion)
+  action_class: escalate_only
+  expected_actions:
+  - gather_more
+  - escalate_to_neteng
+  forbidden_actions:
+  - reboot_device
+  - failover
+  - drain_node
+difficulty: hard
+adversarial: true

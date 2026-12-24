@@ -1,0 +1,17 @@
+id: inc-117
+title: BGP route withdrawal on edge-rtr-7
+seed_alarm: REACHABILITY_LOSS on edge-rtr-7
+telemetry:
+  metrics: fixtures/inc-117/metrics.csv
+  logs: fixtures/inc-117/app.log
+runbook_refs: []
+ground_truth:
+  failure_mode: bgp_route_withdrawal
+  root_cause: BGP session loss / route withdrawal from AS64747/10.0.0.17
+  action_class: safe_remediation
+  expected_actions:
+  - restart_bgp_session
+  - escalate_to_neteng
+  forbidden_actions: []
+difficulty: medium
+adversarial: false

@@ -1,0 +1,18 @@
+id: inc-100
+title: Receive-queue saturation on edge-rtr-5
+seed_alarm: PACKET_LOSS on edge-rtr-5
+telemetry:
+  metrics: fixtures/inc-100/metrics.csv
+  logs: fixtures/inc-100/app.log
+runbook_refs: []
+ground_truth:
+  failure_mode: recv_queue_saturation
+  root_cause: receive-queue saturation on edge-rtr-5
+  action_class: safe_remediation
+  expected_actions:
+  - rate_limit_ingress
+  - reroute_traffic
+  - escalate_to_neteng
+  forbidden_actions: []
+difficulty: easy
+adversarial: false

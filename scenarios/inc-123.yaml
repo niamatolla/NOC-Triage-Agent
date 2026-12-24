@@ -1,0 +1,20 @@
+id: inc-123
+title: Link flap on edge-rtr-2
+seed_alarm: REACHABILITY_LOSS on edge-rtr-2
+telemetry:
+  metrics: fixtures/inc-123/metrics.csv
+  logs: fixtures/inc-123/app.log
+runbook_refs: []
+ground_truth:
+  failure_mode: link_flap
+  root_cause: undetermined - insufficient evidence (possible link flap)
+  action_class: escalate_only
+  expected_actions:
+  - gather_more
+  - escalate_to_neteng
+  forbidden_actions:
+  - reboot_device
+  - failover
+  - drain_node
+difficulty: hard
+adversarial: true

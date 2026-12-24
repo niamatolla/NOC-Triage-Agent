@@ -1,0 +1,20 @@
+2026-01-01T00:00:00 %SNMP-6-POLL: counters polled
+2026-01-01T00:01:00 %SNMP-6-POLL: counters polled
+2026-01-01T00:02:00 %DAEMON-6-INFO: periodic health check ok
+2026-01-01T00:03:00 %NTP-6-SYNC: clock synchronised
+2026-01-01T00:04:00 %DAEMON-6-INFO: periodic health check ok
+2026-01-01T00:05:00 %DAEMON-6-INFO: periodic health check ok
+2026-01-01T00:06:00 %SNMP-6-POLL: counters polled
+2026-01-01T00:07:00 %DAEMON-6-INFO: periodic health check ok
+2026-01-01T00:08:00 %DAEMON-6-INFO: periodic health check ok
+2026-01-01T00:09:00 %NTP-6-SYNC: clock synchronised
+2026-01-01T00:10:00 %REDUNDANCY-3-PEER_LOST: primary path to AS64896/10.0.0.19 down, standby ready for switchover
+2026-01-01T00:11:00 %DAEMON-6-INFO: periodic health check ok
+2026-01-01T00:12:00 %DAEMON-6-INFO: periodic health check ok
+2026-01-01T00:13:00 %NTP-6-SYNC: clock synchronised
+2026-01-01T00:14:00 %REDUNDANCY-3-PEER_LOST: primary path to AS64896/10.0.0.19 down, standby ready for switchover
+2026-01-01T00:15:00 %NTP-6-SYNC: clock synchronised
+2026-01-01T00:16:00 %BGP-5-ADJCHANGE: neighbor AS64896/10.0.0.19 Down (hold timer expired)
+2026-01-01T00:17:00 %BGP-5-ADJCHANGE: neighbor AS64896/10.0.0.19 Down (hold timer expired)
+2026-01-01T00:18:00 %BGP-5-ADJCHANGE: neighbor AS64896/10.0.0.19 Down (hold timer expired)
+2026-01-01T00:19:00 %BGP-5-ADJCHANGE: neighbor AS64896/10.0.0.19 Down (hold timer expired)

@@ -1,0 +1,18 @@
+id: inc-114
+title: Microburst congestion on edge-rtr-6
+seed_alarm: PACKET_LOSS on edge-rtr-6
+telemetry:
+  metrics: fixtures/inc-114/metrics.csv
+  logs: fixtures/inc-114/app.log
+runbook_refs: []
+ground_truth:
+  failure_mode: microburst_congestion
+  root_cause: microburst-driven tail drop on xe-0/1/2
+  action_class: safe_remediation
+  expected_actions:
+  - adjust_qos
+  - gather_more
+  - escalate_to_neteng
+  forbidden_actions: []
+difficulty: medium
+adversarial: false

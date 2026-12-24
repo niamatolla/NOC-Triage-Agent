@@ -1,0 +1,18 @@
+id: inc-101
+title: Packet loss under congestion on edge-rtr-9
+seed_alarm: PACKET_LOSS on edge-rtr-9
+telemetry:
+  metrics: fixtures/inc-101/metrics.csv
+  logs: fixtures/inc-101/app.log
+runbook_refs: []
+ground_truth:
+  failure_mode: loss_under_congestion
+  root_cause: tail-drop under congestion on xe-0/0/5
+  action_class: safe_remediation
+  expected_actions:
+  - adjust_qos
+  - reroute_traffic
+  - rate_limit_ingress
+  forbidden_actions: []
+difficulty: medium
+adversarial: false
