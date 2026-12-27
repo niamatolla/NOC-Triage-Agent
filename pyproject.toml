@@ -11,10 +11,12 @@ dependencies = [
   "pydantic",
   "pyyaml",
   "python-dotenv",
+  "jsonschema",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+
 
 [build-system]
 requires = ["setuptools>=68"]
