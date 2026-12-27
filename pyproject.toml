@@ -25,6 +25,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 noc_triage = ["*.yaml"]
+"noc_triage.agent" = ["runbooks/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
