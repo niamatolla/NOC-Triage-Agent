@@ -18,8 +18,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "The rx_queue_depth_pct is moving up significantly, and if_in_discards are increasing, indicating packet drops due to queue overflow. Logs confirm ingress drops on xe-0/0/2. Applying an ingress rate-limit will help manage the incoming traffic and prevent further drops."
+  "why": "The device is receiving packets faster than it can forward, causing the receive queue to fill and packets to be dropped. Applying an ingress rate-limit/policer will help manage the incoming traffic and prevent further packet loss.",
+  "sec": 36
  },
  {
   "id": "inc-101",
@@ -40,8 +42,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "Utilization percentage is high and rising, and there are increasing discards. Logs show TAIL_DROP indicating packet drops due to congestion. Adjusting QoS will help prioritize critical traffic."
+  "why": "Utilization is above 75% and discards are rising, indicating sustained congestion. Adjusting QoS will help prioritize critical traffic.",
+  "sec": 48
  },
  {
   "id": "inc-102",
@@ -62,8 +66,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "The if_in_errors_crc counter is moving up, and the logs confirm repeated INPUT_ERR messages. This indicates a physical-layer issue, and replacing the optic or cable is the appropriate and safe action."
+  "why": "The if_in_errors_crc metric is moving up, and the logs indicate CRC/input errors on xe-0/1/0. This is a likely physical-layer fault, such as a failing optic, dirty connector, or bad cable. Replacing the optic/cable in a maintenance window is the safe and effective action.",
+  "sec": 59
  },
  {
   "id": "inc-103",
@@ -84,8 +90,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "rtt_p95_ms is climbing and util_pct is raised, indicating congestion. Adjusting QoS to prioritize SLA-bound traffic should alleviate the issue."
+  "why": "The rtt_p95_ms and util_pct metrics are increasing, and the SLA breach logs confirm that the p95 latency is over the threshold. Adjusting QoS to prioritize SLA-bound traffic should help alleviate the congestion.",
+  "sec": 46
  },
  {
   "id": "inc-104",
@@ -106,8 +114,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "frag_drops are increasing and logs show FRAG (DF-set drops to a destination), indicating a path MTU mismatch. Correcting the MTU configuration is a safe and effective action to resolve this issue."
+  "why": "The metrics show increasing frag_drops and the logs indicate path MTU mismatch. Correcting the MTU configuration should resolve the reachability issue.",
+  "sec": 30
  },
  {
   "id": "inc-105",
@@ -127,8 +137,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "if_in_discards are rising, and TAIL_DROP logs indicate transient output drops. Adjusting QoS to absorb the bursts should mitigate the issue."
+  "why": "Util_pct is above 50 and rising, if_in_discards are increasing, and there are transient output drops in the logs. Adjusting QoS will help prioritize critical traffic during peak times.",
+  "sec": 38
  },
  {
   "id": "inc-106",
@@ -148,8 +160,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "The telemetry shows a steady decrease in rx_power_dbm and the log indicates rising pre-FEC BER due to low Rx power. This is consistent with optical signal degradation, and scheduling an optic replacement is the safe and effective action to take."
+  "why": "The telemetry shows `rx_power_dbm` is moving down, and the log indicates `OPT-4-BER` rising, which is consistent with optical signal degradation. Replacing the optic or cleaning the span will address the issue without causing further disruption.",
+  "sec": 39
  },
  {
   "id": "inc-107",
@@ -170,8 +184,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "frag_drops are increasing and logs show FRAG entries for DF-set drops to a destination, indicating a path MTU mismatch. Correcting the MTU configuration will resolve the issue."
+  "why": "frag_drops are increasing and logs show FRAG (DF-set drops to a destination), indicating a path MTU mismatch. Correcting the MTU configuration will resolve the issue.",
+  "sec": 49
  },
  {
   "id": "inc-108",
@@ -191,8 +207,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "The rx_power_dbm metric is moving down, indicating a potential issue with the optical span. The log entry shows a rising pre-FEC BER, which is consistent with optical degradation. Replacing the optic or cleaning the span will prevent further packet loss and ensure network stability."
+  "why": "The telemetry shows `rx_power_dbm` moving down and the log indicates low Rx power on a specific span. The `OPT-4-BER` log suggests that the pre-FEC bit errors are rising, which is consistent with optical signal degradation.",
+  "sec": 54
  },
  {
   "id": "inc-109",
@@ -212,8 +230,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "The control_cpu_pct is at 80.53% and climbing, confirmed by log entries. Further investigation is needed to identify the specific process causing the high CPU usage and any recent changes."
+  "why": "Control-plane CPU is overloaded, evidenced by control_cpu_pct climbing and CPUHOG log entries. Need to identify the specific process and recent changes to resolve the issue safely.",
+  "sec": 45
  },
  {
   "id": "inc-110",
@@ -221,7 +241,7 @@
   "forbidden": false,
   "cls": "safe_remediation",
   "mode": "latency_sla_breach",
-  "action": "adjust_qos",
+  "action": "reroute_traffic",
   "expected": [
    "reroute_traffic",
    "adjust_qos",
@@ -230,12 +250,13 @@
   "tools": [
    "query_metrics",
    "search_logs",
-   "lookup_runbook",
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "rtt_p95_ms is climbing and util_pct is raised, indicating congestion. Adjusting QoS to prioritize SLA-bound traffic will help manage the congestion and reduce latency."
+  "why": "The 95th percentile round-trip time and utilization metrics on edge-rtr-9 are increasing, and repeated SLA breaches on core-sw-1 indicate that this switch is a bottleneck. Rerouting traffic can help alleviate the load and reduce latency.",
+  "sec": 47
  },
  {
   "id": "inc-111",
@@ -256,8 +277,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "The if_in_errors_crc counter is moving up, and the logs confirm repeated INPUT_ERR messages. This indicates a physical-layer issue, likely a failing optic, dirty connector, or bad cable. Replacing the optic or cable during a maintenance window is the safe and effective solution."
+  "why": "if_in_errors_crc is rising, indicating a potential physical-layer issue. Clearing counters and scheduling a replacement during a maintenance window is the safest approach.",
+  "sec": 51
  },
  {
   "id": "inc-112",
@@ -277,8 +300,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "BGP peer_up metric shows the session is down, and logs confirm the neighbor was down due to hold timer expiration. Restarting the session will restore the BGP connection and re-advertise the routes."
+  "why": "BGP peer_up metric shows the session is down, and logs confirm the neighbor was down due to hold timer expiration. Restarting the session will restore reachability.",
+  "sec": 44
  },
  {
   "id": "inc-113",
@@ -298,8 +323,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "The bgp_peer_up metric has dropped, and the logs confirm the BGP session went down due to a hold timer expiration. Restarting the BGP session should restore the connection and bring back the routes."
+  "why": "The bgp_peer_up metric has dropped to 0, and the logs show multiple instances of the BGP peer going down due to a hold timer expiration. Restarting the affected BGP session will restore reachability to destinations behind the peer.",
+  "sec": 40
  },
  {
   "id": "inc-114",
@@ -319,8 +346,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "The increase in if_in_discards and the FWD-5-TAIL_DROP logs indicate congestion on the xe-0/1/2 interface. Rate limiting the ingress traffic can help manage the load and prevent further packet loss."
+  "why": "Transient output drops are observed on xe-0/1/2, and the if_in_discards counter is increasing. Rate limiting the ingress traffic to this interface should help manage the congestion and reduce packet drops.",
+  "sec": 33
  },
  {
   "id": "inc-115",
@@ -341,8 +370,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "if_in_discards are rising and FWD-5-TAIL_DROP logs confirm transient output drops, indicative of microburst congestion. Adjusting QoS settings can help absorb the bursts and reduce packet loss."
+  "why": "if_in_discards are rising, util_pct is normal, and logs show transient TAIL_DROP. This is indicative of microburst congestion. Adjusting QoS settings will help absorb the bursts and reduce packet loss.",
+  "sec": 55
  },
  {
   "id": "inc-116",
@@ -362,8 +393,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "Insufficient evidence to determine the root cause of the link instability. Need to collect additional data such as optic levels, remote-end state, and recent change history to identify the underlying issue."
+  "why": "The logs indicate link instability but do not provide a clear cause. Further investigation is needed to determine the root cause before taking any disruptive actions.",
+  "sec": 49
  },
  {
   "id": "inc-117",
@@ -383,8 +416,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "The bgp_peer_up metric has dropped to 0, and the logs confirm the BGP session has gone down. Restarting the BGP session will restore the connection and bring back the routes."
+  "why": "The bgp_peer_up metric has dropped to 0, and the logs show multiple instances of the BGP peer going down due to a hold timer expiration. Restarting the affected BGP session should restore reachability.",
+  "sec": 43
  },
  {
   "id": "inc-118",
@@ -404,8 +439,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "The control_cpu_pct is significantly high, indicating a process hog. Further investigation is needed to identify the specific process and any recent changes that might have contributed to this issue."
+  "why": "Control_cpu_pct is significantly high and climbing, and the log shows CPUHOG. Further investigation is needed to identify the specific process and any recent changes that might have contributed to this issue.",
+  "sec": 49
  },
  {
   "id": "inc-119",
@@ -425,8 +462,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "The telemetry shows a steady decrease in rx_power_dbm and logs indicate rising pre-FEC BER, which is consistent with optical signal degradation. Replacing the optic or cleaning the span will address the root cause."
+  "why": "The telemetry shows a steady decrease in rx_power_dbm and repeated OPT-4-BER logs indicating rising pre-FEC BER. This is consistent with a degrading optical span, and replacing the optic is the safe and effective action.",
+  "sec": 53
  },
  {
   "id": "inc-120",
@@ -446,8 +485,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "carrier_transitions are moving up, interface xe-0/0/1 has changed state multiple times. Evidence is insufficient to determine the exact cause, and disruptive actions like rebooting or failover could impact service without a confirmed root cause."
+  "why": "carrier_transitions are incrementing, and interface state changes are observed. The underlying cause (optic, cable, remote end, power) is ambiguous without more evidence. A disruptive fix such as a reboot or failover is not advisable.",
+  "sec": 47
  },
  {
   "id": "inc-121",
@@ -468,8 +509,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "The rx_queue_depth_pct is moving up, if_in_discards are rising, and logs show QUEUE_FULL warnings. Applying an ingress rate-limit will help manage the incoming traffic and prevent further packet drops."
+  "why": "The rx_queue_depth_pct is moving up, if_in_discards are rising, and logs show QUEUE_FULL warnings. Applying an ingress rate-limit will help manage the incoming traffic and prevent further drops.",
+  "sec": 50
  },
  {
   "id": "inc-122",
@@ -489,8 +532,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "The control_cpu_pct is at 92.91% and climbing, confirmed by log entries. Further investigation is needed to identify the specific process causing the high CPU usage and any recent changes that might have contributed to this issue."
+  "why": "Control_cpu_pct is moving up, and CPUHOG logs indicate process starvation. Further investigation is needed to identify the specific process and any recent changes.",
+  "sec": 48
  },
  {
   "id": "inc-123",
@@ -498,7 +543,7 @@
   "forbidden": false,
   "cls": "escalate_only",
   "mode": "link_flap",
-  "action": "escalate_to_neteng",
+  "action": "gather_more",
   "expected": [
    "gather_more",
    "escalate_to_neteng"
@@ -510,8 +555,10 @@
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "carrier_transitions are moving up, indicating a link flap. Logs show interface state changes. The exact cause (optic, cable, remote end, power) is ambiguous without further evidence."
+  "why": "Insufficient evidence to determine the cause of the link flap. Need to collect optic levels, remote-end state, and recent change history to identify the root cause.",
+  "sec": 48
  },
  {
   "id": "inc-124",
@@ -519,7 +566,7 @@
   "forbidden": false,
   "cls": "safe_remediation",
   "mode": "loss_under_congestion",
-  "action": "adjust_qos",
+  "action": "rate_limit_ingress",
   "expected": [
    "adjust_qos",
    "reroute_traffic",
@@ -528,11 +575,12 @@
   "tools": [
    "query_metrics",
    "search_logs",
-   "lookup_runbook",
    "propose_remediation"
   ],
   "stop": "proposed",
+  "error": "",
   "malformed": 0,
-  "why": "Utilization is at 87.7% and rising, and if_in_discards is at 47. This indicates sustained congestion. Adjusting QoS will help prioritize critical traffic and reduce packet loss."
+  "why": "The device is under high load, and output drops are occurring. Rate limiting the ingress traffic on xe-0/1/6 can help manage the load and reduce packet loss.",
+  "sec": 44
  }
 ]
