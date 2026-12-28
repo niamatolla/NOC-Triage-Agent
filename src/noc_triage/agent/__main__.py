@@ -46,6 +46,8 @@ def main():
     print(f"tool-call attempts : {pad.attempts}")
     print(f"malformed calls    : {pad.malformed}  (rate {pad.malformed_rate:.1%})")
     print(f"stop reason        : {pad.stop_reason}")
+    if pad.error:
+        raise SystemExit(f"model error: {pad.error}")
 
 
 if __name__ == "__main__":

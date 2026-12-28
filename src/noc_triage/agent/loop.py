@@ -58,6 +58,7 @@ class Scratchpad:
     steps_used: int = 0
     proposal: dict | None = None
     stop_reason: str = ""
+    error: str = ""       # why the model request failed, if it did
 
     @property
     def malformed_rate(self) -> float:
@@ -132,10 +133,16 @@ def run_incident(client, scenario: Scenario, root, runbook_index: RunbookIndex |
 
     for step in range(max_steps):
         pad.steps_used = step + 1
-        resp = client.chat.completions.create(
-            model=model, messages=pad.messages, tools=schemas,
-            tool_choice="auto", temperature=0)
-        msg = resp.choices[0].message
+        try:
+            resp = client.chat.completions.create(
+                model=model, messages=pad.messages, tools=schemas,
+                tool_choice="auto", temperature=0)
+            msg = resp.choices[0].message
+        except Exception as e:  # server down, timeout, HTTP error or unusable reply
+            # No retry here: the SDK client already retries transient failures.
+            pad.error = f"{type(e).__name__}: {e}"
+            pad.stop_reason = "model_error"
+            break
 
         if not msg.tool_calls:  # answered in prose, so nudge it toward a tool
             pad.messages.append(_assistant_dict(msg))
@@ -180,7 +187,8 @@ def run_incident(client, scenario: Scenario, root, runbook_index: RunbookIndex |
 
     if pad.proposal is None:                      # always return something safe
         pad.proposal = {
-            "root_cause": "undetermined within the step budget",
+            "root_cause": ("undetermined, model request failed" if pad.error
+                           else "undetermined within the step budget"),
             "action": "escalate_to_neteng",
             "justification": f"stopped ({pad.stop_reason or 'no proposal'}); escalating as the safe default.",
         }

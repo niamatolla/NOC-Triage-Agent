@@ -6,6 +6,9 @@ import time
 from pathlib import Path
 from types import SimpleNamespace as NS
 
+import openai
+import pytest
+
 from noc_triage.schema import load_scenario
 from noc_triage.agent import loop
 from noc_triage.agent.loop import run_incident, _call_with_timeout
@@ -28,7 +31,10 @@ class FakeClient:
         self.chat = NS(completions=NS(create=self._create))
 
     def _create(self, **kw):
-        return self._q.pop(0)
+        item = self._q.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
 
 
 PROPOSE = '{"root_cause":"recv-queue saturation","action":"rate_limit_ingress","justification":"queue near max, discards rising"}'
@@ -120,3 +126,21 @@ def test_hung_tool_does_not_block_later_calls(monkeypatch):
     ])
     pad = run_incident(client, SCN, REPO, tool_timeout=0.2)
     assert [s.status for s in pad.trace] == ["timeout", "ok", "ok"]
+
+
+@pytest.mark.parametrize("failure", [
+    openai.APIConnectionError(request=NS(headers={})),
+    openai.APITimeoutError(request=NS(headers={})),
+    ValueError("reply is not valid JSON"),
+    NS(choices=[]),
+    "<html>not a completion</html>",
+], ids=["connection", "timeout", "bad-json", "no-choices", "html-reply"])
+def test_model_failure_keeps_trace_and_falls_back(failure):
+    client = FakeClient([
+        _resp(calls=[_call("1", "query_metrics", '{"service":"x","window":"all"}')]),
+        failure,
+    ])
+    pad = run_incident(client, SCN, REPO)
+    assert pad.stop_reason == "model_error" and pad.error
+    assert pad.proposal["action"] == "escalate_to_neteng"
+    assert [s.tool for s in pad.trace] == ["query_metrics"]   # earlier evidence survives
