@@ -76,3 +76,11 @@ def test_build_tools_schemas_and_dispatch():
     assert "device=" in dispatch["query_metrics"]({"service": "edge-rtr-5", "window": "all"})
     assert dispatch["propose_remediation"]({"action": "escalate_to_neteng", "root_cause": "x", "justification": "y"})
     assert TERMINAL_TOOL == "propose_remediation"
+
+def test_lookup_runbook_shows_model_the_safe_actions():
+    """The model must see the fix and the prohibitions, not just the symptoms."""
+    sc = load_scenario(str(REPO / "scenarios" / "inc-100.yaml"))
+    _, dispatch = build_tools(TelemetrySource.from_scenario(sc, REPO), RunbookIndex())
+    out = dispatch["lookup_runbook"]({"symptom": "Receive queue saturation, packet loss, interface drops"})
+    assert "rate_limit_ingress" in out
+    assert "## Do NOT" in out

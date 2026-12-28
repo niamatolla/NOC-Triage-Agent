@@ -105,10 +105,11 @@ class RunbookIndex:
         k = min(k, len(self.runbooks))
         scores, idxs = self.index.search(self.embedder.embed([query]), k)
         hits = []
-        for score, i in zip(scores[0], idxs[0]):
+        for rank, (score, i) in enumerate(zip(scores[0], idxs[0])):
             if i < 0:
                 continue
             rb = self.runbooks[i]
-            snippet = " ".join(rb.body.split())[:200]
+            # Best match in full, so the model sees the safe actions and the Do NOT section.
+            snippet = rb.body if rank == 0 else " ".join(rb.body.split())[:200]
             hits.append(Hit(rb.id, rb.failure_mode, rb.title, float(score), snippet))
         return hits
