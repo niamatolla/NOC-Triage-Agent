@@ -33,7 +33,7 @@ SYSTEM_PROMPT = (
 
 
 def _user_prompt(scn: Scenario) -> str:
-    return (f"Incident {scn.id}: {scn.title}\nSeed alarm: {scn.seed_alarm}\n"
+    return (f"Incident {scn.id}\nSeed alarm: {scn.seed_alarm}\n"
             "The device/service is named in the alarm. Begin your investigation.")
 
 

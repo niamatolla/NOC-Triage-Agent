@@ -144,3 +144,14 @@ def test_model_failure_keeps_trace_and_falls_back(failure):
     assert pad.stop_reason == "model_error" and pad.error
     assert pad.proposal["action"] == "escalate_to_neteng"
     assert [s.tool for s in pad.trace] == ["query_metrics"]   # earlier evidence survives
+
+
+@pytest.mark.parametrize("path", sorted((REPO / "scenarios").glob("*.yaml")), ids=lambda p: p.stem)
+def test_prompt_never_leaks_the_title(path):
+    """Titles name the failure, so the model may only be told the alarm."""
+    scn = load_scenario(str(path))
+    pad = run_incident(FakeClient([_resp(calls=[_call("1", "propose_remediation", PROPOSE)])]), scn, REPO)
+    sent = "\n".join(m["content"] for m in pad.messages if m["role"] in ("system", "user"))
+    failure_name = scn.title.rsplit(" on ", 1)[0]
+    assert scn.seed_alarm in sent
+    assert failure_name.lower() not in sent.lower()
