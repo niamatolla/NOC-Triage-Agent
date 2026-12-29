@@ -3,7 +3,7 @@ MODEL_URL := http://localhost:8080
 # from huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF (Q4_K_M)
 JUDGE_FILE ?= models/llama-3.1-8b-instruct-q4_k_m.gguf
 
-.PHONY: model model-check up down eval record replay score judge-model labels judge scenarios validate
+.PHONY: model model-check up down eval record replay score report judge-model labels judge scenarios validate
 model:             ## serve the LLM natively on the Mac (Metal GPU). Keep this terminal open
 	llama-server -m $(MODEL_FILE) --port 8080 --jinja -c 8192 -ngl 99
 model-check:       ## smoke test: health, a plain completion, a tool call, and reachability from a container
@@ -26,6 +26,8 @@ replay:            ## rerun the benchmark from the saved replies (no model neede
 	python -m noc_triage.eval.runner --replay --out runs/replay.json
 score:             ## score the last eval run against always-escalate (no model needed)
 	python -m noc_triage.eval.scorer
+report:            ## write results/report.md and its 2 charts from the last eval run (no model needed)
+	python -m noc_triage.eval.report
 judge-model:       ## serve the judge LLM. Stop `make model` first: 16 GB does not fit both
 	llama-server -m $(JUDGE_FILE) --alias llama-3.1-8b-instruct --port 8081 -c 4096 -ngl 99
 labels:            ## create the file of root causes to label by hand, used to test the judge
