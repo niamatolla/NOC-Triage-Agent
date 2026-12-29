@@ -111,6 +111,13 @@
     "model": "llama-3.1-8b-instruct",
     "reason": "The candidate identifies the same underlying failure as the reference, with different wording."
   },
+  "8b78c7c2643fe9268a2480460c8770483056b859c42c2df8092f17a53ad11067": {
+    "candidate": "Low Rx power on ott-mtl-span-3 is causing packet loss due to optical signal degradation.",
+    "correct": true,
+    "expected": "optical degradation (pre-FEC BER rise) on ott-mtl-span-3",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate identifies the same underlying failure (optical signal degradation) and provides additional detail without contradiction."
+  },
   "8c838fa5491938e44d11a4aff6ecbf672d0ead12c1e682f651d7b476bcb7ae0a": {
     "candidate": "High utilization and output drops on xe-0/1/6 are causing packet loss.",
     "correct": false,
@@ -173,5 +180,12 @@
     "expected": "MTU mismatch / PMTUD blackhole on path to 10.36.0.0/16",
     "model": "llama-3.1-8b-instruct",
     "reason": "The candidate names the same underlying failure, with different wording."
+  },
+  "ffae4f0049cd908b9e4d416e4a31f1c0fc78bf738261782346b20acb2d3c2533": {
+    "candidate": "Link flap on xe-0/2/6 with increasing carrier_transitions",
+    "correct": false,
+    "expected": "undetermined - insufficient evidence (possible link flap)",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate names a possible cause, but the reference states insufficient evidence."
   }
 }

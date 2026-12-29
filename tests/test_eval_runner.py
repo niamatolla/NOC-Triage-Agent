@@ -57,7 +57,7 @@ def test_empty_benchmark_is_rejected(tmp_path):
 
 def test_results_and_config_are_saved(tmp_path):
     _, records, saved = _run(tmp_path, [_reply(("propose_remediation", PROPOSE))], ["inc-100"])
-    assert saved["config"] == {"model": "m", "seed": 7, "planned": 1}
+    assert saved["config"] == {"model": "m", "seed": 7, "planned": 1, "mode": "live"}
     assert saved["incidents"] == records
     assert records[0]["status"] == "ok"
     assert records[0]["proposal"]["action"] == "rate_limit_ingress"

@@ -2,6 +2,8 @@
 
     python -m noc_triage.eval.runner                  # all scenarios
     python -m noc_triage.eval.runner --only inc-100   # one or more, for a quick check
+    python -m noc_triage.eval.runner --record         # also save the model's replies
+    python -m noc_triage.eval.runner --replay         # use the saved replies, no model
 
 Writes two files: the outcome of each incident (eval.json) and the steps that
 led to it (eval.traces.jsonl, one line per model request).
@@ -19,10 +21,12 @@ from pathlib import Path
 
 from ..agent.loop import Scratchpad, run_incident
 from ..agent.runbook import RunbookIndex
-from ..config import get_settings, make_client
+from ..config import Settings, get_settings, make_client
 from ..schema import Scenario, load_scenario
+from .recording import RecordingClient, ReplayClient, ReplayMiss
 
 REPO = Path(__file__).resolve().parents[3]
+RECORDING = REPO / "eval_data" / "agent_recording.json"
 
 
 def load_benchmark(scen_dir: Path, only: list[str] | None = None) -> list[Scenario]:
@@ -67,22 +71,28 @@ def trace_path(out: Path) -> Path:
 
 
 def run_benchmark(client, scenarios: list[Scenario], root: Path, out: Path, *,
-                  model: str, seed: int, served_model: str = "") -> list[dict]:
+                  model: str, seed: int, served_model: str = "", mode: str = "live") -> list[dict]:
     """Run every scenario and save after each, so a crash keeps earlier results."""
     out.parent.mkdir(parents=True, exist_ok=True)
     traces = trace_path(out)
-    traces.write_text("", encoding="utf-8")  # drop the previous run's traces
+    traces.write_text("", encoding="utf-8")  # drop the previous run, so a job that
+    out.unlink(missing_ok=True)              # stops early can't leave old results behind
     index = RunbookIndex()  # built once, shared by all incidents
     records: list[dict] = []
     for n, scn in enumerate(scenarios, 1):
         start = time.perf_counter()
-        pad = run_incident(client, scn, root, index, model=model, seed=seed)
+        try:
+            pad = run_incident(client, scn, root, index, model=model, seed=seed)
+        except ReplayMiss as e:
+            raise ReplayMiss(f"{scn.id}: {e}") from None
         rec = to_record(scn, pad, time.perf_counter() - start)
         records.append(rec)
         with traces.open("a", encoding="utf-8") as f:
             f.write(trace_lines(scn, pad))
         out.write_text(json.dumps({
-            "config": {"model": served_model or model, "seed": seed, "planned": len(scenarios)},
+            # mode: a replay's timings are not the model's, so don't report latency from one
+            "config": {"model": served_model or model, "seed": seed, "planned": len(scenarios),
+                       "mode": mode},
             "incidents": records,
         }, indent=2) + "\n", encoding="utf-8")
         print(f"[{n:>2}/{len(scenarios)}] {scn.id}  {rec['status']:<5}  "
@@ -90,29 +100,60 @@ def run_benchmark(client, scenarios: list[Scenario], root: Path, out: Path, *,
     return records
 
 
+def live_client(settings: Settings):
+    """Connect to the model server. Returns the client and the name of the model it serves."""
+    client = make_client(settings)
+    try:  # fail now rather than record one connection error per scenario
+        return client, Path(client.models.list().data[0].id).name
+    except Exception as e:
+        raise SystemExit(f"model server not usable at {settings.base_url} ({type(e).__name__}). "
+                         "Run `make model` in another terminal.")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Run the triage agent over the benchmark.")
     ap.add_argument("--only", nargs="+", metavar="ID", help="run just these scenario ids")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out", type=Path, default=REPO / "runs" / "eval.json")
+    modes = ap.add_mutually_exclusive_group()
+    modes.add_argument("--record", action="store_true", help="save the model's replies for --replay")
+    modes.add_argument("--replay", action="store_true", help="use saved replies, fail if one is missing")
+    ap.add_argument("--recording", type=Path, default=RECORDING, help="file to record to or replay from")
     args = ap.parse_args()
+    if args.record and args.only:
+        ap.error("--record needs the full benchmark, because it replaces the whole recording")
 
     try:
         scenarios = load_benchmark(REPO / "scenarios", args.only)
     except ValueError as e:
         raise SystemExit(str(e))
 
-    settings, client = get_settings(), make_client()
-    try:  # fail now rather than record one connection error per scenario
-        served = Path(client.models.list().data[0].id).name
-    except Exception as e:
-        raise SystemExit(f"model server not usable at {settings.base_url} ({type(e).__name__}). "
-                         "Run `make model` in another terminal.")
+    settings, mode = get_settings(), "live"
+    if args.replay:
+        try:
+            client, mode = ReplayClient(args.recording), "replay"
+        except FileNotFoundError:
+            raise SystemExit(f"{args.recording} not found. Run `make record` first.")
+        served = client.served_model
+    else:
+        client, served = live_client(settings)
+        if args.record:
+            client, mode = RecordingClient(client), "record"
 
-    records = run_benchmark(client, scenarios, REPO, args.out,
-                            model=settings.model, seed=args.seed, served_model=served)
+    try:
+        records = run_benchmark(client, scenarios, REPO, args.out, model=settings.model,
+                                seed=args.seed, served_model=served, mode=mode)
+    except ReplayMiss as e:
+        raise SystemExit(f"replay stopped at {e}")
     errors = sum(r["status"] == "error" for r in records)
     print(f"\n{len(records)} incidents, {errors} error(s) -> {args.out}, {trace_path(args.out).name}")
+
+    if args.record:
+        # A failed request has no reply to save, so replaying this run would always miss.
+        if failed := [r["id"] for r in records if r["error"]]:
+            raise SystemExit(f"not saving the recording: model request failed in {', '.join(failed)}")
+        client.save(args.recording, served_model=served)
+        print(f"{len(client.replies)} replies -> {args.recording}")
 
 
 if __name__ == "__main__":
