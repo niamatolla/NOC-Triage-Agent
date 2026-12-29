@@ -32,11 +32,22 @@ def get_settings() -> Settings:
     )
 
 
-def make_client():
-    """Build an OpenAI client wired to our local model server."""
+@lru_cache
+def get_judge_settings() -> Settings:
+    """The eval judge: a different model from the agent, on its own port."""
+    return Settings(
+        base_url=os.getenv("JUDGE_BASE_URL", "http://localhost:8081/v1"),
+        api_key=os.getenv("JUDGE_API_KEY", "sk-local-noop"),
+        model=os.getenv("JUDGE_MODEL", "llama-3.1-8b-instruct"),
+        timeout=float(os.getenv("REQUEST_TIMEOUT", "60")),
+    )
+
+
+def make_client(settings: Settings | None = None):
+    """Build an OpenAI client, for the agent's model unless told otherwise."""
     from openai import OpenAI  # lazy import so config loads without a live model
 
-    s = get_settings()
+    s = settings or get_settings()
     return OpenAI(base_url=s.base_url, api_key=s.api_key, timeout=s.timeout)
 
 

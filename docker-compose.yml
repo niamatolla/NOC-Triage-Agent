@@ -17,6 +17,7 @@ services:
   #eval-runner: one-shot JOB: runs the benchmark, writes the report, exits
   eval-runner:
     build: .
+    command: python -m noc_triage.eval.runner
     environment: *model-env
     extra_hosts: ["host.docker.internal:host-gateway"]
     volumes: ["./runs:/app/runs"]  # report survives `--rm`

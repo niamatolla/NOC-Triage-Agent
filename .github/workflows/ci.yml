@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  eval-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: constraints.txt
+      # Pinned: library error messages are sent to the model, so a new version could miss the recording.
+      - run: pip install -e ".[dev]" -c constraints.txt
+      - run: make validate
+      - run: python -m pytest -q
+      # No model here: the agent's replies and the judge's verdicts are committed.
+      - run: make gate
+      # Also when the gate fails, which is when the report is needed most.
+      - name: Show the report
+        if: ${{ !cancelled() && hashFiles('runs/report/report.md') != '' }}
+        run: grep -v '^!\[' runs/report/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && hashFiles('runs/report/report.md') != '' }}
+        with:
+          name: eval-report
+          path: runs/report/

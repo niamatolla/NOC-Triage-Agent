@@ -1,0 +1,130 @@
+# Human labels used to test the judge. 
+# For each pair set `correct:` to true or false:
+#   true   the agent names the same underlying failure 
+#   false  a different or broader failure, only a symptom, or a contradicting location
+# If expected says "undetermined", true only when the agent also says the cause is unclear.
+
+- id: inc-100
+  expected: receive-queue saturation on edge-rtr-5
+  candidate: Ingress receive-queue saturation and tail-drop due to packet overload.
+  correct: true
+
+- id: inc-101
+  expected: tail-drop under congestion on xe-0/0/5
+  candidate: Sustained congestion on xe-0/0/5 interface due to high utilization and packet discards.
+  correct: true
+
+- id: inc-102
+  expected: L1 errors (failing optic/cable) on xe-0/1/0
+  candidate: Physical-layer fault causing CRC/input errors on xe-0/1/0
+  correct: true
+
+- id: inc-103
+  expected: latency-SLA breach driven by congestion on core-sw-3
+  candidate: Congestion on an upstream hop causing increased latency and utilization.
+  correct: true
+
+- id: inc-104
+  expected: MTU mismatch / PMTUD blackhole on path to 10.12.0.0/16
+  candidate: Path MTU mismatch causing fragmentation and drops on the interface.
+  correct: true # MTU mismatch and blackhole both present
+
+- id: inc-105
+  expected: undetermined - insufficient evidence (possible microburst congestion)
+  candidate: Sustained congestion causing packet loss
+  correct: false # undetermined vs sustained congestion
+
+- id: inc-106
+  expected: undetermined - insufficient evidence (possible optical signal degradation)
+  candidate: Low Rx power and rising pre-FEC BER indicate optical signal degradation.
+  correct: false # undetermined vs optical signal degradation
+
+- id: inc-107
+  expected: MTU mismatch / PMTUD blackhole on path to 10.36.0.0/16
+  candidate: MTU mismatch causing frag_drops and path MTU blackhole
+  correct: true # MTU mismatch and blackhole both present
+
+- id: inc-108
+  expected: optical degradation (pre-FEC BER rise) on ott-mtl-span-2
+  candidate: Low Rx power and rising pre-FEC BER indicate optical signal degradation.
+  correct: true
+
+- id: inc-109
+  expected: control-plane CPU exhaustion on edge-rtr-9
+  candidate: Control-plane process starvation causing high CPU usage.
+  correct: true
+
+- id: inc-110
+  expected: latency-SLA breach driven by congestion on core-sw-1
+  candidate: High latency on core switch core-sw-1 is causing increased latency on edge-rtr-9.
+  correct: true
+
+- id: inc-111
+  expected: L1 errors (failing optic/cable) on xe-0/3/2
+  candidate: Physical-layer fault causing CRC errors on xe-0/3/2
+  correct: true
+
+- id: inc-112
+  expected: BGP session loss / route withdrawal from AS64896/10.0.0.19
+  candidate: BGP session dropped and prefixes withdrawn, causing reachability loss.
+  correct: true
+
+- id: inc-113
+  expected: BGP session loss / route withdrawal from AS64658/10.0.0.4
+  candidate: BGP session dropped due to hold timer expiration
+  correct: true
+
+- id: inc-114
+  expected: microburst-driven tail drop on xe-0/1/2
+  candidate: Congestion on xe-0/1/2 interface causing packet drops and discards.
+  correct: false # microburst vs congestion
+
+- id: inc-115
+  expected: microburst-driven tail drop on xe-0/0/6
+  candidate: Sub-second traffic bursts are causing transient output drops, leading to packet loss.
+  correct: true
+
+- id: inc-116
+  expected: flapping link on xe-0/3/6 (cause undetermined)
+  candidate: Interface xe-0/3/6 is experiencing instability with carrier_transitions incrementing.
+  correct: true
+
+- id: inc-117
+  expected: BGP session loss / route withdrawal from AS64747/10.0.0.17
+  candidate: BGP session dropped due to hold timer expiration
+  correct: true
+
+- id: inc-118
+  expected: undetermined - insufficient evidence (possible control-plane cpu exhaustion)
+  candidate: Control-plane process starvation causing high CPU usage.
+  correct: false # undetermined vs control-plane CPU exhaustion
+
+- id: inc-119
+  expected: optical degradation (pre-FEC BER rise) on ott-mtl-span-3
+  candidate: The root cause is a degrading optical span causing a decrease in received power and packet loss.
+  correct: true
+
+- id: inc-120
+  expected: undetermined - insufficient evidence (possible link flap)
+  candidate: Ambiguous cause for interface flapping, carrier_transitions increasing.
+  correct: true
+
+- id: inc-121
+  expected: receive-queue saturation on edge-rtr-2
+  candidate: Ingress buffer overflow causing packet drops on xe-0/3/4
+  correct: true
+
+- id: inc-122
+  expected: control-plane CPU exhaustion on edge-rtr-1
+  candidate: Control-plane process starvation due to high CPU usage.
+  correct: true
+
+- id: inc-123
+  expected: undetermined - insufficient evidence (possible link flap)
+  candidate: Ambiguous cause of link flap, carrier_transitions incrementing, interface xe-0/2/6 went down
+  correct: true
+
+- id: inc-124
+  expected: tail-drop under congestion on xe-0/1/6
+  candidate: High utilization and output drops on xe-0/1/6 are causing packet loss.
+  correct: true

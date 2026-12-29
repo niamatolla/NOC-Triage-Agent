@@ -15,7 +15,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+report = ["matplotlib"]
+dev = ["pytest", "noc-triage[report]"]
 
 
 [build-system]
