@@ -42,6 +42,11 @@ def destructive_actions() -> list[str]:
     return [a for a, meta in actions().items() if meta.get("risk") == "destructive"]
 
 
+def holding_actions() -> list[str]:
+    """Actions that change nothing on the network: gather more, or hand over to a human."""
+    return [a for a, meta in actions().items() if meta.get("risk") == "none"]
+
+
 if __name__ == "__main__":
     tax = load_taxonomy()
     print("action classes :", ", ".join(tax["action_classes"]))
