@@ -1,7 +1,9 @@
 MODEL_FILE ?= models/qwen2.5-7b-instruct-q4_k_m.gguf
 MODEL_URL := http://localhost:8080
+# from huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF (Q4_K_M)
+JUDGE_FILE ?= models/llama-3.1-8b-instruct-q4_k_m.gguf
 
-.PHONY: model model-check up down eval score scenarios validate
+.PHONY: model model-check up down eval score judge-model labels judge scenarios validate
 model:             ## serve the LLM natively on the Mac (Metal GPU). Keep this terminal open
 	llama-server -m $(MODEL_FILE) --port 8080 --jinja -c 8192 -ngl 99
 model-check:       ## smoke test: health, a plain completion, a tool call, and reachability from a container
@@ -20,6 +22,12 @@ eval:              ## run the one-shot benchmark job (run `make model` first, in
 	docker compose run --rm --build eval-runner
 score:             ## score the last eval run against always-escalate (no model needed)
 	python -m noc_triage.eval.scorer
+judge-model:       ## serve the judge LLM. Stop `make model` first: 16 GB does not fit both
+	llama-server -m $(JUDGE_FILE) --alias llama-3.1-8b-instruct --port 8081 -c 4096 -ngl 99
+labels:            ## create the file of root causes to label by hand, used to test the judge
+	python -m noc_triage.eval.judge --write-labels
+judge:             ## grade root causes and compare the judge with the human labels
+	python -m noc_triage.eval.judge
 scenarios:         ## regenerate the benchmark set (25 scenarios: 8 adversarial, 3 of them traps)
 	python -m noc_triage.generator --count 25 --adversarial 8 --traps 3 --seed 42
 validate:          ## check every scenario + fixture: schema, file format, no answer leaks
