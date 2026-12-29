@@ -105,7 +105,8 @@ def _call_with_timeout(fn, timeout, label="tool"):
 
 def run_incident(client, scenario: Scenario, root, runbook_index: RunbookIndex | None = None,
                  *, model: str = "local-model", max_steps: int = 8,
-                 tool_timeout: float = 10.0, max_repairs: int = 2) -> Scratchpad:
+                 tool_timeout: float = 10.0, max_repairs: int = 2,
+                 seed: int = 42) -> Scratchpad:
     """Triage one incident and return the scratchpad, which always holds a proposal."""
     telemetry = TelemetrySource.from_scenario(scenario, root)
     idx = runbook_index or RunbookIndex()
@@ -136,7 +137,7 @@ def run_incident(client, scenario: Scenario, root, runbook_index: RunbookIndex |
         try:
             resp = client.chat.completions.create(
                 model=model, messages=pad.messages, tools=schemas,
-                tool_choice="auto", temperature=0)
+                tool_choice="auto", temperature=0, seed=seed)
             msg = resp.choices[0].message
         except Exception as e:  # server down, timeout, HTTP error or unusable reply
             # No retry here: the SDK client already retries transient failures.
