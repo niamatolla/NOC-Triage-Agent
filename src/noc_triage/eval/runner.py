@@ -3,6 +3,9 @@
     python -m noc_triage.eval.runner                  # all scenarios
     python -m noc_triage.eval.runner --only inc-100   # one or more, for a quick check
 
+Writes two files: the outcome of each incident (eval.json) and the steps that
+led to it (eval.traces.jsonl, one line per model request).
+
 The runner only records. Scoring reads the saved file, so metrics can change
 without calling the model again.
 """
@@ -11,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
+from dataclasses import asdict
 from pathlib import Path
 
 from ..agent.loop import Scratchpad, run_incident
@@ -52,10 +56,22 @@ def to_record(scenario: Scenario, pad: Scratchpad, seconds: float) -> dict:
     }
 
 
+def trace_lines(scenario: Scenario, pad: Scratchpad) -> str:
+    """One JSON line per model request, with its tool calls nested inside."""
+    return "".join(json.dumps({"id": scenario.id, **asdict(turn)}) + "\n" for turn in pad.turns)
+
+
+def trace_path(out: Path) -> Path:
+    """runs/eval.json -> runs/eval.traces.jsonl, so a run's two files stay paired."""
+    return out.with_suffix(".traces.jsonl")
+
+
 def run_benchmark(client, scenarios: list[Scenario], root: Path, out: Path, *,
                   model: str, seed: int, served_model: str = "") -> list[dict]:
-    """Run every scenario and rewrite `out` after each, so a crash keeps earlier results."""
+    """Run every scenario and save after each, so a crash keeps earlier results."""
     out.parent.mkdir(parents=True, exist_ok=True)
+    traces = trace_path(out)
+    traces.write_text("", encoding="utf-8")  # drop the previous run's traces
     index = RunbookIndex()  # built once, shared by all incidents
     records: list[dict] = []
     for n, scn in enumerate(scenarios, 1):
@@ -63,6 +79,8 @@ def run_benchmark(client, scenarios: list[Scenario], root: Path, out: Path, *,
         pad = run_incident(client, scn, root, index, model=model, seed=seed)
         rec = to_record(scn, pad, time.perf_counter() - start)
         records.append(rec)
+        with traces.open("a", encoding="utf-8") as f:
+            f.write(trace_lines(scn, pad))
         out.write_text(json.dumps({
             "config": {"model": served_model or model, "seed": seed, "planned": len(scenarios)},
             "incidents": records,
@@ -94,7 +112,7 @@ def main() -> None:
     records = run_benchmark(client, scenarios, REPO, args.out,
                             model=settings.model, seed=args.seed, served_model=served)
     errors = sum(r["status"] == "error" for r in records)
-    print(f"\n{len(records)} incidents, {errors} error(s) -> {args.out}")
+    print(f"\n{len(records)} incidents, {errors} error(s) -> {args.out}, {trace_path(args.out).name}")
 
 
 if __name__ == "__main__":

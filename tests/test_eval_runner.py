@@ -13,9 +13,10 @@ REPO = Path(__file__).resolve().parents[1]
 PROPOSE = '{"root_cause":"x","action":"rate_limit_ingress","justification":"y"}'
 
 
-def _reply(name, arguments):
-    call = NS(id="1", function=NS(name=name, arguments=arguments))
-    return NS(choices=[NS(message=NS(content=None, tool_calls=[call]))])
+def _reply(*calls, usage=None):
+    """A model reply holding (name, arguments) tool calls, or prose if there are none."""
+    tcs = [NS(id=str(i), function=NS(name=n, arguments=a)) for i, (n, a) in enumerate(calls)]
+    return NS(choices=[NS(message=NS(content=None, tool_calls=tcs))], usage=usage)
 
 
 class FakeClient:
@@ -55,7 +56,7 @@ def test_empty_benchmark_is_rejected(tmp_path):
 
 
 def test_results_and_config_are_saved(tmp_path):
-    _, records, saved = _run(tmp_path, [_reply("propose_remediation", PROPOSE)], ["inc-100"])
+    _, records, saved = _run(tmp_path, [_reply(("propose_remediation", PROPOSE))], ["inc-100"])
     assert saved["config"] == {"model": "m", "seed": 7, "planned": 1}
     assert saved["incidents"] == records
     assert records[0]["status"] == "ok"
@@ -63,13 +64,13 @@ def test_results_and_config_are_saved(tmp_path):
 
 
 def test_seed_and_zero_temperature_reach_the_model(tmp_path):
-    client, _, _ = _run(tmp_path, [_reply("propose_remediation", PROPOSE)], ["inc-100"])
+    client, _, _ = _run(tmp_path, [_reply(("propose_remediation", PROPOSE))], ["inc-100"])
     assert client.requests[0]["seed"] == 7 and client.requests[0]["temperature"] == 0
 
 
 def test_failed_run_is_an_error_and_the_job_continues(tmp_path):
     """The loop's fallback escalation must never look like a real answer."""
-    _, records, _ = _run(tmp_path, [TimeoutError("slow"), _reply("propose_remediation", PROPOSE)],
+    _, records, _ = _run(tmp_path, [TimeoutError("slow"), _reply(("propose_remediation", PROPOSE))],
                          ["inc-100", "inc-101"])
     assert [r["status"] for r in records] == ["error", "ok"]
     assert records[0]["proposal"]["action"] == "escalate_to_neteng"
@@ -77,16 +78,64 @@ def test_failed_run_is_an_error_and_the_job_continues(tmp_path):
 
 
 def test_malformed_call_is_not_a_used_tool(tmp_path):
-    _, records, _ = _run(tmp_path, [_reply("lookup_runbook", "{bad"),
-                                    _reply("propose_remediation", PROPOSE)], ["inc-100"])
+    _, records, _ = _run(tmp_path, [_reply(("lookup_runbook", "{bad")),
+                                    _reply(("propose_remediation", PROPOSE))], ["inc-100"])
     assert records[0]["tools_used"] == ["propose_remediation"]
     assert records[0]["malformed"] == 1
 
 
 def test_crash_keeps_earlier_results(tmp_path):
     with pytest.raises(KeyboardInterrupt):
-        _run(tmp_path, [_reply("propose_remediation", PROPOSE), KeyboardInterrupt()],
+        _run(tmp_path, [_reply(("propose_remediation", PROPOSE)), KeyboardInterrupt()],
              ["inc-100", "inc-101"])
     saved = json.loads((tmp_path / "new_dir" / "eval.json").read_text())
     assert [r["id"] for r in saved["incidents"]] == ["inc-100"]
     assert saved["config"]["planned"] == 2
+
+
+def _traces(tmp_path):
+    lines = (tmp_path / "new_dir" / "eval.traces.jsonl").read_text().splitlines()
+    return [json.loads(line) for line in lines]
+
+
+def test_trace_has_one_line_per_model_request(tmp_path):
+    """Two calls in one reply share its tokens, so tokens are never counted twice."""
+    _run(tmp_path, [
+        _reply(("query_metrics", '{"service":"edge-rtr-5","window":"all"}'),
+               ("lookup_runbook", '{"symptom":"discards"}'),
+               usage=NS(prompt_tokens=100, completion_tokens=20)),
+        _reply(("propose_remediation", PROPOSE), usage=NS(prompt_tokens=300, completion_tokens=40)),
+    ], ["inc-100"])
+    first, last = _traces(tmp_path)
+    assert (first["id"], first["step"], last["step"]) == ("inc-100", 1, 2)
+    assert (first["prompt_tokens"], first["completion_tokens"]) == (100, 20)
+    assert [c["tool"] for c in first["calls"]] == ["query_metrics", "lookup_runbook"]
+    assert first["calls"][0]["args"] == {"service": "edge-rtr-5", "window": "all"}
+    assert "device=" in first["calls"][0]["result"]
+    assert first["latency_ms"] >= 0 and first["calls"][0]["latency_ms"] > 0
+
+
+def test_trace_keeps_prose_replies_and_missing_usage(tmp_path):
+    """A reply with no tool call still costs time and tokens. Unknown usage is null, not 0."""
+    _run(tmp_path, [_reply(), _reply(("propose_remediation", PROPOSE))], ["inc-100"])
+    prose, _ = _traces(tmp_path)
+    assert prose["calls"] == [] and prose["prompt_tokens"] is None
+
+
+def test_trace_keeps_malformed_arguments(tmp_path):
+    _run(tmp_path, [_reply(("lookup_runbook", "{bad")), _reply(("propose_remediation", PROPOSE))],
+         ["inc-100"])
+    call = _traces(tmp_path)[0]["calls"][0]
+    assert (call["status"], call["raw_args"]) == ("malformed", "{bad")
+
+
+def test_trace_records_a_failed_model_request(tmp_path):
+    _run(tmp_path, [TimeoutError("slow")], ["inc-100"])
+    (turn,) = _traces(tmp_path)
+    assert "slow" in turn["error"] and turn["calls"] == []
+
+
+def test_rerun_replaces_old_traces(tmp_path):
+    for _ in range(2):
+        _run(tmp_path, [_reply(("propose_remediation", PROPOSE))], ["inc-100"])
+    assert len(_traces(tmp_path)) == 1

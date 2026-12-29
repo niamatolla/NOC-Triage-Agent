@@ -45,13 +45,28 @@ class Step:
     status: str          # ok | malformed | timeout | error
     latency_ms: float
     result: str
+    raw_args: str = ""   # what the model sent, kept only when malformed
+
+
+@dataclass
+class Turn:
+    """One model request and the tool calls it asked for (possibly none).
+
+    Tokens live here, not on Step, because one reply can hold several calls.
+    """
+    step: int
+    latency_ms: float
+    prompt_tokens: int | None = None      # None: the server did not report usage
+    completion_tokens: int | None = None
+    error: str = ""                       # why the request failed, if it did
+    calls: list[Step] = field(default_factory=list)
 
 
 @dataclass
 class Scratchpad:
     """All state for one incident run."""
     messages: list = field(default_factory=list)  # full chat history sent to the model
-    trace: list = field(default_factory=list)     # one Step per tool call
+    turns: list[Turn] = field(default_factory=list)  # one Turn per model request
     attempts: int = 0     # all tool calls, valid or not
     malformed: int = 0    # calls that failed validation, whole run
     malformed_streak: int = 0  # failed calls in a row, reset by a valid call
@@ -59,6 +74,11 @@ class Scratchpad:
     proposal: dict | None = None
     stop_reason: str = ""
     error: str = ""       # why the model request failed, if it did
+
+    @property
+    def trace(self) -> list[Step]:
+        """Every tool call in order, across all turns."""
+        return [call for turn in self.turns for call in turn.calls]
 
     @property
     def malformed_rate(self) -> float:
@@ -134,6 +154,7 @@ def run_incident(client, scenario: Scenario, root, runbook_index: RunbookIndex |
 
     for step in range(max_steps):
         pad.steps_used = step + 1
+        start = time.perf_counter()
         try:
             resp = client.chat.completions.create(
                 model=model, messages=pad.messages, tools=schemas,
@@ -143,7 +164,13 @@ def run_incident(client, scenario: Scenario, root, runbook_index: RunbookIndex |
             # No retry here: the SDK client already retries transient failures.
             pad.error = f"{type(e).__name__}: {e}"
             pad.stop_reason = "model_error"
+            pad.turns.append(Turn(step + 1, (time.perf_counter() - start) * 1000, error=pad.error))
             break
+
+        usage = getattr(resp, "usage", None)
+        turn = Turn(step + 1, (time.perf_counter() - start) * 1000,
+                    getattr(usage, "prompt_tokens", None), getattr(usage, "completion_tokens", None))
+        pad.turns.append(turn)
 
         if not msg.tool_calls:  # answered in prose, so nudge it toward a tool
             pad.messages.append(_assistant_dict(msg))
@@ -162,19 +189,20 @@ def run_incident(client, scenario: Scenario, root, runbook_index: RunbookIndex |
                 pad.malformed_streak += 1
                 # Send the error back so the model can correct its own call.
                 result = f"ERROR: invalid arguments for {name}: {err}. Fix and call again."
-                pad.trace.append(Step(name, {}, "malformed", 0.0, result))
+                turn.calls.append(Step(name, {}, "malformed", 0.0, result,
+                                       raw_args=str(tc.function.arguments)))
             elif name == TERMINAL_TOOL:
                 pad.malformed_streak = 0
                 pad.proposal = args
                 result = "proposal recorded."
-                pad.trace.append(Step(name, args, "ok", 0.0, result))
+                turn.calls.append(Step(name, args, "ok", 0.0, result))
                 terminal = True
             else:
                 pad.malformed_streak = 0
                 # n=name, a=args freeze the current values for the worker thread.
                 result, status, ms = _call_with_timeout(
                     lambda n=name, a=args: dispatch[n](a), tool_timeout, name)
-                pad.trace.append(Step(name, args, status, ms, result))
+                turn.calls.append(Step(name, args, status, ms, result))
             pad.messages.append({"role": "tool", "tool_call_id": tc.id, "content": result})
 
         if terminal:
