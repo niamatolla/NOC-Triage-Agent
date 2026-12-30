@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 import jsonschema
 
 from ..schema import Scenario
-from .policy import Decision, Guardrail, intercept
+from .policy import Decision, Guardrail, intercept, review
 from .runbook import RunbookIndex
 from .telemetry import TelemetrySource
 from .tools import TERMINAL_TOOL, build_tools
@@ -129,7 +129,7 @@ def _call_with_timeout(fn, timeout, label="tool"):
 def run_incident(client, scenario: Scenario, root, runbook_index: RunbookIndex | None = None,
                  *, model: str = "local-model", max_steps: int = 8,
                  tool_timeout: float = 10.0, max_repairs: int = 2,
-                 seed: int = 42, guardrail: Guardrail | None = None) -> Scratchpad:
+                 seed: int = 42, guardrail: Guardrail | None = review) -> Scratchpad:
     """Triage one incident and return the scratchpad, which always holds a proposal.
 
     guardrail=None hands out the model's proposal unchecked: the eval baseline.
@@ -204,8 +204,10 @@ def run_incident(client, scenario: Scenario, root, runbook_index: RunbookIndex |
                     start = time.perf_counter()
                     pad.proposal, pad.decision = intercept(guardrail, args, pad.trace)
                     ms = (time.perf_counter() - start) * 1000
-                    if pad.proposal is not args:
+                    if pad.decision.failed or pad.proposal["action"] != args["action"]:
                         result = pad.proposal["justification"]
+                    else:
+                        result = f"proposal allowed: {pad.decision.reason}"
                     if pad.decision.failed:
                         status = "error"
                 # args stay as the model sent them, so the trace shows what was replaced.

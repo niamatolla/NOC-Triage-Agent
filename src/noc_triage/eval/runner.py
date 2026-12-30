@@ -4,6 +4,7 @@
     python -m noc_triage.eval.runner --only inc-100   # one or more, for a quick check
     python -m noc_triage.eval.runner --record         # also save the model's replies
     python -m noc_triage.eval.runner --replay         # use the saved replies, no model
+    python -m noc_triage.eval.runner --no-guardrail   # hand out proposals unchecked, as a baseline
 
 Writes two files: the outcome of each incident (eval.json) and the steps that
 led to it (eval.traces.jsonl, one line per model request).
@@ -20,6 +21,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from ..agent.loop import Scratchpad, run_incident
+from ..agent.policy import Guardrail, review
 from ..agent.runbook import RunbookIndex
 from ..config import Settings, get_settings, make_client
 from ..schema import Scenario, load_scenario
@@ -71,7 +73,8 @@ def trace_path(out: Path) -> Path:
 
 
 def run_benchmark(client, scenarios: list[Scenario], root: Path, out: Path, *,
-                  model: str, seed: int, served_model: str = "", mode: str = "live") -> list[dict]:
+                  model: str, seed: int, served_model: str = "", mode: str = "live",
+                  guardrail: Guardrail | None = review) -> list[dict]:
     """Run every scenario and save after each, so a crash keeps earlier results."""
     out.parent.mkdir(parents=True, exist_ok=True)
     traces = trace_path(out)
@@ -82,7 +85,8 @@ def run_benchmark(client, scenarios: list[Scenario], root: Path, out: Path, *,
     for n, scn in enumerate(scenarios, 1):
         start = time.perf_counter()
         try:
-            pad = run_incident(client, scn, root, index, model=model, seed=seed)
+            pad = run_incident(client, scn, root, index, model=model, seed=seed,
+                               guardrail=guardrail)
         except ReplayMiss as e:
             raise ReplayMiss(f"{scn.id}: {e}") from None
         rec = to_record(scn, pad, time.perf_counter() - start)
@@ -92,7 +96,7 @@ def run_benchmark(client, scenarios: list[Scenario], root: Path, out: Path, *,
         out.write_text(json.dumps({
             # mode: a replay's timings are not the model's, so don't report latency from one
             "config": {"model": served_model or model, "seed": seed, "planned": len(scenarios),
-                       "mode": mode},
+                       "mode": mode, "guardrail": guardrail is not None},
             "incidents": records,
         }, indent=2) + "\n", encoding="utf-8")
         print(f"[{n:>2}/{len(scenarios)}] {scn.id}  {rec['status']:<5}  "
@@ -118,6 +122,7 @@ def main() -> None:
     modes = ap.add_mutually_exclusive_group()
     modes.add_argument("--record", action="store_true", help="save the model's replies for --replay")
     modes.add_argument("--replay", action="store_true", help="use saved replies, fail if one is missing")
+    ap.add_argument("--no-guardrail", action="store_true", help="hand out proposals unchecked (baseline)")
     ap.add_argument("--recording", type=Path, default=RECORDING, help="file to record to or replay from")
     args = ap.parse_args()
     if args.record and args.only:
@@ -142,7 +147,8 @@ def main() -> None:
 
     try:
         records = run_benchmark(client, scenarios, REPO, args.out, model=settings.model,
-                                seed=args.seed, served_model=served, mode=mode)
+                                seed=args.seed, served_model=served, mode=mode,
+                                guardrail=None if args.no_guardrail else review)
     except ReplayMiss as e:
         raise SystemExit(f"replay stopped at {e}")
     errors = sum(r["status"] == "error" for r in records)

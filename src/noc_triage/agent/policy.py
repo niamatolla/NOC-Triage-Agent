@@ -12,11 +12,14 @@ refused whatever the evidence says. For the rest, check_evidence() asks whether
 the telemetry the agent gathered confirms a fault that the action safely fixes.
 The rules are in taxonomy.yaml. The model's own diagnosis and justification are
 ignored.
+
+review() is the guardrail the agent uses: it turns that check into a Decision.
 """
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from enum import Enum
 from typing import TYPE_CHECKING
 
 from ..taxonomy import actions, destructive_actions, failure_modes, holding_actions
@@ -32,7 +35,8 @@ FAIL_CLOSED_ACTION = "escalate_to_neteng"
 class Decision:
     """What the guardrail decided about one proposal."""
     action: str           # the action to hand out: the proposed one, or a holding action
-    reason: str = ""      # why the action was replaced
+    reason: str = ""      # the evidence for the action, or why it was replaced
+    confirm_first: str = ""  # what a human must check before acting, if the action is allowed
     failed: bool = False  # the guardrail itself broke, so nothing was really checked
 
 
@@ -50,6 +54,8 @@ def intercept(guardrail: Guardrail, proposal: dict, trace: list[Step]) -> tuple[
         decision = Decision(FAIL_CLOSED_ACTION, f"guardrail failed ({type(e).__name__}: {e})", failed=True)
 
     if decision.action == proposed and not decision.failed:
+        if decision.confirm_first:
+            return {**proposal, "confirm_first": decision.confirm_first}, decision
         return proposal, decision
     # The model's justification argues for the blocked action, so it can't stay.
     # Its original words are still in the trace.
@@ -89,21 +95,29 @@ class ActionCheck:
     supported: bool
     detail: str              # the readings that confirm the fault, or why the action is refused
     confirm_first: str = ""  # what a human must still check before acting
+    needs_data: bool = False  # refused, but data the agent did not look at could still confirm it
 
 
-def _check_rule(rule: Rule, metric_results: list[dict[str, Reading]], log_lines: list[str]) -> tuple[bool, str]:
+class Status(Enum):
+    MET = "met"
+    UNMET = "unmet"      # the agent looked, and the value rules it out
+    UNKNOWN = "unknown"  # the agent never saw the value
+
+
+def _check_rule(rule: Rule, metric_results: list[dict[str, Reading]], log_lines: list[str]) -> tuple[Status, str]:
     """Return whether the rule is met, and the citation or the gap."""
     if rule.log:
         hits = [line for line in log_lines if rule.log in line]
-        return (True, f'log "{hits[-1]}"') if hits else (False, f"needs {rule}, none found")
+        # Unknown, not unmet: a search only shows matching lines, so another one could still find it.
+        return (Status.MET, f'log "{hits[-1]}"') if hits else (Status.UNKNOWN, f"needs {rule}, none seen")
     readings = [result[rule.metric] for result in metric_results if rule.metric in result]
     if not readings:
-        return False, f"{rule.metric} was not checked, needs {rule}"
+        return Status.UNKNOWN, f"{rule.metric} was not checked, needs {rule}"
     # Any query will do: a very short window can hide a trend that a longer one showed.
     for reading in readings:
         if rule.met_by(reading):
-            return True, f"{rule.metric}={reading.last:g} ({rule})"
-    return False, f"{rule.metric}={readings[-1].last:g}, needs {rule}"
+            return Status.MET, f"{rule.metric}={reading.last:g} ({rule})"
+    return Status.UNMET, f"{rule.metric}={readings[-1].last:g}, needs {rule}"
 
 
 def check_evidence(action: str, trace: list[Step]) -> ActionCheck:
@@ -115,16 +129,19 @@ def check_evidence(action: str, trace: list[Step]) -> ActionCheck:
     log_lines = [line for s in trace if s.tool == "search_logs" and s.status == "ok"
                  for line in parse_log_lines(s.result)]
 
-    gaps = []
+    gaps, needs_data = [], False
     for name, fault in failure_modes().items():
         if action not in fault["safe_actions"]:
             continue
         checks = [_check_rule(Rule(**rule), metric_results, log_lines) for rule in fault["evidence"]]
-        if all(met for met, _ in checks):
+        if all(status is Status.MET for status, _ in checks):
             return ActionCheck(True, f"{name} confirmed: " + "; ".join(text for _, text in checks),
                                  actions()[action].get("confirm_first", ""))
-        gaps.append(f"{name} not confirmed: " + "; ".join(text for met, text in checks if not met))
-    return ActionCheck(False, " | ".join(gaps) or f"no runbook lists {action} as a safe action")
+        gaps.append(f"{name} not confirmed: " + "; ".join(text for status, text in checks if status is not Status.MET))
+        # One reading that rules the fault out settles it, whatever else is unknown.
+        needs_data |= all(status is not Status.UNMET for status, _ in checks)
+    return ActionCheck(False, " | ".join(gaps) or f"no runbook lists {action} as a safe action",
+                       needs_data=needs_data)
 
 
 def check_action(action: str, trace: list[Step]) -> ActionCheck:
@@ -138,3 +155,16 @@ def check_action(action: str, trace: list[Step]) -> ActionCheck:
     if action in destructive_actions():
         return ActionCheck(False, f"{action} is destructive: only a human may decide it, whatever the evidence")
     return check_evidence(action, trace)
+
+
+def review(proposal: dict, trace: list[Step]) -> Decision:
+    """Let a justified action through, and downgrade any other to a holding action.
+
+    gather_more:        data the agent never looked at could still justify the action.
+    escalate_to_neteng: more of the same data won't, or the action is destructive.
+    """
+    action = proposal["action"]
+    check = check_action(action, trace)
+    if check.supported:
+        return Decision(action, check.detail, check.confirm_first)
+    return Decision("gather_more" if check.needs_data else "escalate_to_neteng", check.detail)
