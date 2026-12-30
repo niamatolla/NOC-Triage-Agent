@@ -36,8 +36,11 @@ SYSTEM_PROMPT = (
 # Without this the model writes its analysis as prose, then repeats it in the
 # proposal. Nothing reads the prose, and generating it is most of the last turn.
 # tool_choice="required" does not help: llama-server still allows text before the call.
+# One tool per reply: otherwise the model searches the logs before it has seen the
+# metrics, and piles up runbook lookups. Both add text to read, which costs time too.
 TOOL_CALLS_ONLY = (
     " Reply with tool calls only: never write text outside a tool call. "
+    "Call exactly one tool per reply, and use its result to choose the next. "
     "Put your reasoning in the justification."
 )
 
