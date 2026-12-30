@@ -196,3 +196,46 @@ def test_latency_comes_only_from_a_run_with_the_same_replies(cli, tmp_path):
 def test_missing_run_says_what_to_do(cli, tmp_path):
     with pytest.raises(SystemExit, match="make eval"):
         cli(report, tmp_path / "none.json")
+
+
+# --- before and after the model-time optimization ---
+
+TIMING = REPO / "eval_data" / "timing"
+
+
+def test_speed_rows_compare_each_run_per_incident():
+    before = [rec("a", "x", seconds=40), rec("b", "x", seconds=50)], [turn("a", completion=300), turn("b", completion=100)]
+    after = [rec("a", "x", seconds=20), rec("b", "x", seconds=25)], [turn("a", completion=100), turn("b", completion=60)]
+    assert report.speed_rows(before, after) == [
+        ["Latency p50", "40.0 s", "20.0 s", "-50%"], ["Latency p95", "50.0 s", "25.0 s", "-50%"],
+        ["Slowest incident", "50.0 s", "25.0 s", "-50%"], ["Tokens generated", "200", "80", "-60%"],
+        ["Total tokens, prompt included", "300", "180", "-40%"]]
+
+
+@pytest.mark.parametrize("bad", [([rec("a", "x", "error", 0.1)], [turn("a")]), ([rec("a", "x")], [turn("a", prompt=None)])],
+                         ids=["failed-incident", "unknown-tokens"])
+def test_speed_is_not_compared_when_a_side_would_look_too_good(bad):
+    with pytest.raises(ValueError, match="can't compare speed"):
+        report.speed_rows(([rec("a", "x")], [turn("a")]), bad)
+
+
+def test_committed_timing_matches_the_recording(cli, tmp_path):
+    """What `make report` does, from committed files only, so it also works in a fresh clone."""
+    cli(runner, "--replay", "--out", tmp_path / "run.json")
+    cli(report, tmp_path / "run.json", "--latency-from", TIMING / "live.json", "--before", TIMING / "before.json",
+        "--out", tmp_path)
+    section = (tmp_path / "report.md").read_text().split("## Cutting the model's time")[1].split("\n## ")[0]
+    # No exact seconds: a new recording changes them.
+    assert "| Latency p95 |" in section and "| Total tokens, prompt included |" in section
+    assert "n/a" not in section and "| Correct-fix rate |" in section
+
+
+def test_runs_with_different_settings_are_not_compared(cli, tmp_path):
+    cli(runner, "--replay", "--out", tmp_path / "run.json")
+    other = json.loads((TIMING / "before.json").read_text())
+    other["config"]["seed"] = 7
+    (tmp_path / "other.json").write_text(json.dumps(other))
+    runner.trace_path(tmp_path / "other.json").write_text(runner.trace_path(TIMING / "before.json").read_text())
+    with pytest.raises(SystemExit, match="different settings"):
+        cli(report, tmp_path / "run.json", "--latency-from", TIMING / "live.json", "--before", tmp_path / "other.json",
+            "--out", tmp_path)

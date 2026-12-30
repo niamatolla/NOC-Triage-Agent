@@ -34,6 +34,13 @@
     "model": "llama-3.1-8b-instruct",
     "reason": "The candidate describes the underlying cause of the issue, which is the microburst-driven tail drop, but uses different wording."
   },
+  "1f9659bc6689693ccfe2dcfb8fe641769158770f8c2183e5655c7828dc7ab0ef": {
+    "candidate": "BGP session to AS64658/10.0.0.4 dropped due to hold timer expiration",
+    "correct": true,
+    "expected": "BGP session loss / route withdrawal from AS64658/10.0.0.4",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate accurately describes the same underlying failure as the reference."
+  },
   "1fa71719e0bf88f89fc651481103c47defc9597e4f5de9a767d9b740e800678f": {
     "candidate": "Control-plane process starvation causing high CPU usage.",
     "correct": false,
@@ -62,6 +69,27 @@
     "model": "llama-3.1-8b-instruct",
     "reason": "The candidate names the same underlying failure, which is the BGP session loss."
   },
+  "300545402b29ce181b01b58981d1ea22d86ab57cf4ed85b97c59e99bed1019ea": {
+    "candidate": "MTU mismatch causing path MTU blackhole",
+    "correct": true,
+    "expected": "MTU mismatch / PMTUD blackhole on path to 10.36.0.0/16",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate names the same underlying failure, but with different wording."
+  },
+  "31638e96bad491aafb9351c3ee26360e7150e510b95ca5e02719bc87039aee95": {
+    "candidate": "Low Rx power on ott-mtl-span-3 is degrading the optical signal.",
+    "correct": false,
+    "expected": "optical degradation (pre-FEC BER rise) on ott-mtl-span-3",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate names the same underlying failure, optical degradation, and provides a specific cause, low Rx power."
+  },
+  "39fd98aa946dc783ce84eb6f01aabfc9cd3eccc69b5eb755b4c42f13d29ea292": {
+    "candidate": "Utilization is high and increasing, with if_in_discards rising, indicating sustained congestion.",
+    "correct": false,
+    "expected": "tail-drop under congestion on xe-0/1/6",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate describes the symptoms of the issue, but does not identify the root cause as tail-drop under congestion."
+  },
   "45c7a61b340270857aaed997f853aaa02a68c1b9b512d1bc7a6850a708d8c928": {
     "candidate": "BGP session dropped and prefixes withdrawn, causing reachability loss.",
     "correct": true,
@@ -69,12 +97,54 @@
     "model": "llama-3.1-8b-instruct",
     "reason": "The candidate describes the same underlying failure as the reference, with different wording."
   },
+  "4ce93bc4986486826edc85eb8d39eb243f570aa49d5e418d0e31dafc67aa65c1": {
+    "candidate": "Ambiguous cause for interface xe-0/2/6 flapping, evidenced by carrier_transitions incrementing.",
+    "correct": true,
+    "expected": "undetermined - insufficient evidence (possible link flap)",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate correctly states that the cause is unclear and mentions the symptom of carrier_transitions incrementing, which is consistent with the reference's mention of possible link flap."
+  },
+  "4e4acad1c305127814940c375b5449a2939ef1165c503ff5468421608a72bc2c": {
+    "candidate": "Control-plane CPU exhaustion leading to latency issues",
+    "correct": true,
+    "expected": "control-plane CPU exhaustion on edge-rtr-9",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate names the same underlying failure, but adds extra detail that does not contradict the reference."
+  },
+  "4e72d0290e179b70f732a0c8da9f6e5af05a6c90462643c57fe837c6ff1a63d0": {
+    "candidate": "Failing optic on xe-0/3/2 causing CRC errors",
+    "correct": true,
+    "expected": "L1 errors (failing optic/cable) on xe-0/3/2",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate names the same underlying failure as the reference, with different wording."
+  },
+  "52f79d358449901d1748950dc6383e6664f19f92f9cdcf3a6f599c3f2ca7ca9d": {
+    "candidate": "Rx power dBm moving down, likely due to optical signal degradation",
+    "correct": true,
+    "expected": "optical degradation (pre-FEC BER rise) on ott-mtl-span-2",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate names the same underlying failure with different wording."
+  },
+  "577137450472ec3040dacf363df7166c526866b866731c1d3996cf414acd1bfb": {
+    "candidate": "Failing optic or cable causing CRC errors on xe-0/1/0",
+    "correct": true,
+    "expected": "L1 errors (failing optic/cable) on xe-0/1/0",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate names the same underlying failure with different wording."
+  },
   "584df0c661fb83bfbaa780c4288bca92b998d79b3f78f270e55292adc8ee1553": {
     "candidate": "Ambiguous cause for interface flapping, carrier_transitions increasing.",
     "correct": true,
     "expected": "undetermined - insufficient evidence (possible link flap)",
     "model": "llama-3.1-8b-instruct",
     "reason": "The candidate acknowledges the unclear cause and mentions a symptom (interface flapping) and a possible related metric (carrier_transitions increasing), which aligns with the reference's description."
+  },
+  "5c915d32b9a3b211d5f0a7ba7e0178c77d22ac0ef15b41776e5d151fa61a9569": {
+    "candidate": "Ambiguous cause for interface flapping, evidenced by increasing carrier_transitions.",
+    "correct": true,
+    "expected": "undetermined - insufficient evidence (possible link flap)",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate acknowledges the unclear cause and provides a symptom, which is consistent with the reference."
   },
   "5da1b65ffac2a257de4b6d411b520827f615d3aec7569f36a94f4f09e81d4468": {
     "candidate": "Low Rx power and rising pre-FEC BER indicate optical signal degradation.",
@@ -89,6 +159,41 @@
     "expected": "latency-SLA breach driven by congestion on core-sw-1",
     "model": "llama-3.1-8b-instruct",
     "reason": "The candidate identifies the same underlying failure (congestion on core-sw-1) but incorrectly describes it as causing increased latency on edge-rtr-9, which is a symptom."
+  },
+  "5ef39e07ab6bce109639409a57ae8ab427cb93e66f437ed6398bac4de2ba7568": {
+    "candidate": "Control-plane CPU exhaustion leading to latency issues",
+    "correct": true,
+    "expected": "control-plane CPU exhaustion on edge-rtr-1",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate names the same underlying failure, but adds extra detail that does not contradict the reference."
+  },
+  "5fce0559ab5d59eb3ecd453b9bb8281c3a3cfa96174789aa03fd4039e7010144": {
+    "candidate": "Sub-second traffic bursts are causing transient output drops on xe-0/1/2.",
+    "correct": true,
+    "expected": "microburst-driven tail drop on xe-0/1/2",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate identifies the same underlying failure, although with different wording."
+  },
+  "66b0550c4a8e92c09c0d35f0e8a9af9b7f49eb45a836cc9d0ee73ca19a7e51b5": {
+    "candidate": "BGP session to AS64896/10.0.0.19 dropped, causing reachability loss",
+    "correct": true,
+    "expected": "BGP session loss / route withdrawal from AS64896/10.0.0.19",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate describes the same underlying failure as the reference, with different wording."
+  },
+  "746d47d71fba6c1648411582910496c4300299f28f716e7bd8ee32f39b0e5317": {
+    "candidate": "Congestion on the upstream hop causing increased rtt_p95_ms and util_pct.",
+    "correct": true,
+    "expected": "latency-SLA breach driven by congestion on core-sw-1",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate names the same underlying failure, congestion, but with different wording and additional details."
+  },
+  "7bfa5f9e0271449e8db3669baf98976bc17473493f6d81e1ca59bf72065e7631": {
+    "candidate": "Sustained congestion causing packet loss and increasing in_discards",
+    "correct": false,
+    "expected": "undetermined - insufficient evidence (possible microburst congestion)",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate describes a symptom (sustained congestion) and a possible cause (microburst congestion), but does not state that the cause is unclear."
   },
   "81bc2dcb9cccdf9434efc11176997b3a82afbec61a22aca9bff1fb245a5ca78a": {
     "candidate": "Congestion on an upstream hop causing increased latency and utilization.",
@@ -125,6 +230,13 @@
     "model": "llama-3.1-8b-instruct",
     "reason": "The candidate describes a symptom (output drops) and a possible cause (high utilization), but not the underlying failure (tail-drop under congestion)"
   },
+  "9d535c23b171ede129df810eb89fdebe5a7b18fb96b243b0de754e13f3f812b9": {
+    "candidate": "Rx power dBm is moving down, indicating optical signal degradation.",
+    "correct": false,
+    "expected": "undetermined - insufficient evidence (possible optical signal degradation)",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate names a possible cause, but the reference explicitly states insufficient evidence."
+  },
   "9d9b352f54ce01482bf2fb02733033e0245cc1a129d285fe775af21ec4c35eb6": {
     "candidate": "Control-plane process starvation due to high CPU usage.",
     "correct": true,
@@ -139,6 +251,13 @@
     "model": "llama-3.1-8b-instruct",
     "reason": "The candidate provides a possible cause and acknowledges the ambiguity, matching the reference's tone."
   },
+  "aa9e91ccdc055250a22cea0656f19633086326d274a33034e808957b1b172c9e": {
+    "candidate": "Control-plane CPU exhaustion due to process starvation",
+    "correct": false,
+    "expected": "undetermined - insufficient evidence (possible control-plane cpu exhaustion)",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate names a definite cause, while the reference states it's undetermined due to insufficient evidence."
+  },
   "abb673eb0094740f70a1f2bcf15dbbaa6525cb14133e656b56cdd5d7306c84bf": {
     "candidate": "Ingress buffer overflow causing packet drops on xe-0/3/4",
     "correct": true,
@@ -146,12 +265,40 @@
     "model": "llama-3.1-8b-instruct",
     "reason": "The candidate identifies the same underlying failure, although with different wording."
   },
+  "c34ae99d9793a53bd792304729e2deb0c7b668cd8b9f2afe7d160735b034e87b": {
+    "candidate": "Sustained congestion on xe-0/0/5 causing TAIL_DROP and packet loss",
+    "correct": true,
+    "expected": "tail-drop under congestion on xe-0/0/5",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate names the same underlying failure, tail-drop under congestion, with different wording."
+  },
+  "c4693325e824f61bc97b672dc1690bd27e8e534fe1a81b4f5442926909cbae7a": {
+    "candidate": "Congestion on an upstream hop causing SLA breach",
+    "correct": true,
+    "expected": "latency-SLA breach driven by congestion on core-sw-3",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate identifies the same underlying cause of congestion, even though it doesn't specify the exact device."
+  },
   "cb436650cb88221ff0b3c3c495fb521dd98fc56fc72917cd58301d368dcb8998": {
     "candidate": "Control-plane process starvation causing high CPU usage.",
     "correct": true,
     "expected": "control-plane CPU exhaustion on edge-rtr-9",
     "model": "llama-3.1-8b-instruct",
     "reason": "The candidate identifies the underlying cause of high CPU usage as process starvation, which is consistent with the reference's mention of control-plane CPU exhaustion."
+  },
+  "cc39397cd7326f4607673f59ceab19465eafa4c77ca5e43a193cef7f0f1b8a05": {
+    "candidate": "The interface xe-0/3/6 is flapping up and down, causing reachability loss.",
+    "correct": false,
+    "expected": "flapping link on xe-0/3/6 (cause undetermined)",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate names a symptom (flapping) instead of the underlying failure, and does not mention the cause being undetermined."
+  },
+  "ceb3ea6c5aa1463d7ea4f78e5d123094f4916d818b36baad4b7f3ae4c18d9aa3": {
+    "candidate": "Microburst congestion causing transient output drops and increasing if_in_discards.",
+    "correct": true,
+    "expected": "microburst-driven tail drop on xe-0/0/6",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate identifies the underlying cause of microburst-driven tail drop, even if using different wording."
   },
   "cef53a6ef740c52226b7c9af3174e5ca73d4fb671ca36ebd804ea371ce9ca3ff": {
     "candidate": "Sustained congestion on xe-0/0/5 interface due to high utilization and packet discards.",
@@ -181,11 +328,39 @@
     "model": "llama-3.1-8b-instruct",
     "reason": "The candidate names the same underlying failure, with different wording."
   },
+  "f9df632a7a77a4579657ca117320f4dbc8c9acb2b54f9604094d4df0b8ccf324": {
+    "candidate": "BGP session with AS64747/10.0.0.17 dropped due to hold timer expiration, causing reachability loss.",
+    "correct": true,
+    "expected": "BGP session loss / route withdrawal from AS64747/10.0.0.17",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate names the same underlying failure, although with different wording."
+  },
+  "fd694ec1dbc08cd34e394b7f7379c5023a8f71597edbbcf22834947c1a37ceaf": {
+    "candidate": "Ingress receive-queue saturation and tail-drop due to packets arriving faster than they can be forwarded.",
+    "correct": true,
+    "expected": "receive-queue saturation on edge-rtr-5",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate provides a detailed explanation of the underlying failure, which matches the reference."
+  },
+  "ff2c19a38a3cef3d9382c94432f323241ccc7c98625c3585b35ad0cef7f0ffea": {
+    "candidate": "MTU mismatch causing path MTU blackhole",
+    "correct": true,
+    "expected": "MTU mismatch / PMTUD blackhole on path to 10.12.0.0/16",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate names the same underlying failure, but with different wording."
+  },
   "ffae4f0049cd908b9e4d416e4a31f1c0fc78bf738261782346b20acb2d3c2533": {
     "candidate": "Link flap on xe-0/2/6 with increasing carrier_transitions",
     "correct": false,
     "expected": "undetermined - insufficient evidence (possible link flap)",
     "model": "llama-3.1-8b-instruct",
     "reason": "The candidate names a possible cause, but the reference states insufficient evidence."
+  },
+  "fff65c69235dd0b694ec6e9fe1b7a8839f2cbe1f821f72674e835cfa43210b16": {
+    "candidate": "Ingress buffers overflow causing packet drops on xe-0/3/4",
+    "correct": true,
+    "expected": "receive-queue saturation on edge-rtr-2",
+    "model": "llama-3.1-8b-instruct",
+    "reason": "The candidate identifies the same underlying failure, although with different wording."
   }
 }

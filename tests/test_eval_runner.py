@@ -59,7 +59,7 @@ def test_empty_benchmark_is_rejected(tmp_path):
 def test_results_and_config_are_saved(tmp_path):
     _, records, saved = _run(tmp_path, [_reply(("propose_remediation", PROPOSE))], ["inc-100"])
     assert saved["config"] == {"model": "m", "seed": 7, "planned": 1, "mode": "live", "guardrail": True,
-                               "tool_calls_only": False}
+                               "tool_calls_only": True}
     assert saved["incidents"] == records
     assert records[0]["status"] == "ok"
 
@@ -77,11 +77,11 @@ def test_seed_and_zero_temperature_reach_the_model(tmp_path):
     assert client.requests[0]["seed"] == 7 and client.requests[0]["temperature"] == 0
 
 
-def test_tool_calls_only_is_off_by_default_and_changes_only_the_system_prompt(tmp_path):
-    """Off must send exactly the old request, or the committed recording stops matching."""
+def test_tool_calls_only_is_on_by_default_and_changes_only_the_system_prompt(tmp_path):
+    """Off must send exactly the old request, so the slower baseline can still be measured."""
     reply = lambda: [_reply(("propose_remediation", PROPOSE))]
-    off_client, _, off = _run(tmp_path, reply(), ["inc-100"])
-    on_client, _, on = _run(tmp_path, reply(), ["inc-100"], tool_calls_only=True)
+    off_client, _, off = _run(tmp_path, reply(), ["inc-100"], tool_calls_only=False)
+    on_client, _, on = _run(tmp_path, reply(), ["inc-100"])
     before, after = off_client.requests[0], on_client.requests[0]
     assert before["messages"][0]["content"] == SYSTEM_PROMPT
     assert after["messages"][0]["content"] == SYSTEM_PROMPT + TOOL_CALLS_ONLY

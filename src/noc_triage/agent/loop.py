@@ -141,11 +141,11 @@ def run_incident(client, scenario: Scenario, root, runbook_index: RunbookIndex |
                  *, model: str = "local-model", max_steps: int = 8,
                  tool_timeout: float = 10.0, max_repairs: int = 2,
                  seed: int = 42, guardrail: Guardrail | None = review,
-                 tool_calls_only: bool = False) -> Scratchpad:
+                 tool_calls_only: bool = True) -> Scratchpad:
     """Triage one incident and return the scratchpad, which always holds a proposal.
 
     guardrail=None hands out the model's proposal unchecked: the eval baseline.
-    tool_calls_only=True asks the model to skip the prose, to cut generation time.
+    tool_calls_only=False lets the model write prose too: the slower baseline.
     """
     telemetry = TelemetrySource.from_scenario(scenario, root)
     idx = runbook_index or RunbookIndex()

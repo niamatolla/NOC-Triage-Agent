@@ -5,7 +5,7 @@
     python -m noc_triage.eval.runner --record         # also save the model's replies
     python -m noc_triage.eval.runner --replay         # use the saved replies, no model
     python -m noc_triage.eval.runner --no-guardrail   # hand out proposals unchecked, as a baseline
-    python -m noc_triage.eval.runner --tool-calls-only   # ask for no prose, to cut model time
+    python -m noc_triage.eval.runner --no-tool-calls-only   # let the model write prose, the slower baseline
 
 Writes two files: the outcome of each incident (eval.json) and the steps that
 led to it (eval.traces.jsonl, one line per model request).
@@ -75,7 +75,7 @@ def trace_path(out: Path) -> Path:
 
 def run_benchmark(client, scenarios: list[Scenario], root: Path, out: Path, *,
                   model: str, seed: int, served_model: str = "", mode: str = "live",
-                  guardrail: Guardrail | None = review, tool_calls_only: bool = False) -> list[dict]:
+                  guardrail: Guardrail | None = review, tool_calls_only: bool = True) -> list[dict]:
     """Run every scenario and save after each, so a crash keeps earlier results."""
     out.parent.mkdir(parents=True, exist_ok=True)
     traces = trace_path(out)
@@ -125,8 +125,8 @@ def main() -> None:
     modes.add_argument("--record", action="store_true", help="save the model's replies for --replay")
     modes.add_argument("--replay", action="store_true", help="use saved replies, fail if one is missing")
     ap.add_argument("--no-guardrail", action="store_true", help="hand out proposals unchecked (baseline)")
-    ap.add_argument("--tool-calls-only", action="store_true",
-                    help="tell the model to write no text outside its tool calls")
+    ap.add_argument("--tool-calls-only", action=argparse.BooleanOptionalAction, default=True,
+                    help="tell the model to write no text outside its tool calls (on by default)")
     ap.add_argument("--recording", type=Path, default=RECORDING, help="file to record to or replay from")
     args = ap.parse_args()
     if args.record and args.only:

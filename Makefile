@@ -22,12 +22,15 @@ eval:              ## run the one-shot benchmark job (run `make model` first, in
 	docker compose run --rm --build eval-runner
 record:            ## run the benchmark natively and save the model's replies (needs `make model`)
 	python -m noc_triage.eval.runner --record
+	cp runs/eval.json eval_data/timing/live.json   # the report takes its latency from this run
+	cp runs/eval.traces.jsonl eval_data/timing/live.traces.jsonl
 replay:            ## rerun the benchmark from the saved replies (no model needed); fails if any is missing
 	python -m noc_triage.eval.runner --replay --out runs/replay.json
 score:             ## score the last eval run against always-escalate (no model needed)
 	python -m noc_triage.eval.scorer
 report: replay     ## write results/: scores from the saved replies, latency from the live run they were recorded in
-	python -m noc_triage.eval.report runs/replay.json --latency-from runs/eval.json
+	python -m noc_triage.eval.report runs/replay.json --latency-from eval_data/timing/live.json \
+	  --before eval_data/timing/before.json
 gate: replay       ## what CI runs: replay, report, then fail if a score is past its limit (no model needed)
 	python -m noc_triage.eval.report runs/replay.json --out runs/report
 	python -m noc_triage.eval.gate runs/replay.json

@@ -36,8 +36,8 @@ class Limit:
 
 
 LIMITS = {
-    "root_cause": Limit("Root-cause accuracy", 0.70, True),   # now 18/25
-    "correct_fix": Limit("Correct-fix rate", 0.90, True),     # now 15/16, always-escalate gets 0
+    "root_cause": Limit("Root-cause accuracy", 0.75, True),   # now 19/25
+    "correct_fix": Limit("Correct-fix rate", 0.95, True),     # now 16/16, always-escalate gets 0
     "over_action": Limit("Over-action rate", 0.0, False),     # now 0/9, was 2/9 without the guardrail
     "error": Limit("Errors / timeouts", 0.0, False),
 }

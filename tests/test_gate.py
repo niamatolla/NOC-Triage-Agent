@@ -47,7 +47,7 @@ def test_one_more_bad_incident_fails(check, change, reason):
 
 
 def test_one_more_wrong_diagnosis_fails():
-    assert LIMITS["root_cause"].allows(Rate(18, 25)) and not LIMITS["root_cause"].allows(Rate(17, 25))
+    assert LIMITS["root_cause"].allows(Rate(19, 25)) and not LIMITS["root_cause"].allows(Rate(18, 25))
 
 
 def test_partial_benchmark_is_refused(tmp_path, monkeypatch):

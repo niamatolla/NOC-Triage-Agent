@@ -1,0 +1,538 @@
+{
+  "config": {
+    "model": "qwen2.5-7b-instruct-q4_k_m.gguf",
+    "seed": 42,
+    "planned": 25,
+    "mode": "record",
+    "guardrail": true,
+    "tool_calls_only": false
+  },
+  "incidents": [
+    {
+      "id": "inc-100",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "Ingress receive-queue saturation and tail-drop due to packet overload.",
+        "action": "rate_limit_ingress",
+        "justification": "The device is receiving packets faster than it can forward, causing the receive queue to fill and packets to be dropped. Applying an ingress rate-limit/policer will help manage the incoming traffic and prevent further packet loss."
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "lookup_runbook",
+        "propose_remediation"
+      ],
+      "steps_used": 4,
+      "attempts": 4,
+      "malformed": 0,
+      "seconds": 39.56
+    },
+    {
+      "id": "inc-101",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "Sustained congestion on xe-0/0/5 interface due to high utilization and packet discards.",
+        "action": "adjust_qos",
+        "justification": "Utilization is above 75% and discards are rising, indicating sustained congestion. Adjusting QoS will help prioritize critical traffic."
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "lookup_runbook",
+        "propose_remediation"
+      ],
+      "steps_used": 4,
+      "attempts": 4,
+      "malformed": 0,
+      "seconds": 45.65
+    },
+    {
+      "id": "inc-102",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "Physical-layer fault causing CRC/input errors on xe-0/1/0",
+        "action": "schedule_optic_replacement",
+        "justification": "The if_in_errors_crc metric is moving up, and the logs indicate CRC/input errors on xe-0/1/0. This is a likely physical-layer fault, such as a failing optic, dirty connector, or bad cable. Replacing the optic/cable in a maintenance window is the safe and effective action."
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "lookup_runbook",
+        "propose_remediation"
+      ],
+      "steps_used": 4,
+      "attempts": 4,
+      "malformed": 0,
+      "seconds": 48.07
+    },
+    {
+      "id": "inc-103",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "Congestion on an upstream hop causing increased latency and utilization.",
+        "action": "adjust_qos",
+        "justification": "The rtt_p95_ms and util_pct metrics are increasing, and the SLA breach logs confirm that the p95 latency is over the threshold. Adjusting QoS to prioritize SLA-bound traffic should help alleviate the congestion."
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "lookup_runbook",
+        "propose_remediation"
+      ],
+      "steps_used": 4,
+      "attempts": 4,
+      "malformed": 0,
+      "seconds": 37.9
+    },
+    {
+      "id": "inc-104",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "Path MTU mismatch causing fragmentation and drops on the interface.",
+        "action": "correct_mtu_config",
+        "justification": "The metrics show increasing frag_drops and the logs indicate path MTU mismatch. Correcting the MTU configuration should resolve the reachability issue."
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "lookup_runbook",
+        "propose_remediation"
+      ],
+      "steps_used": 3,
+      "attempts": 4,
+      "malformed": 0,
+      "seconds": 24.46
+    },
+    {
+      "id": "inc-105",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "Sustained congestion causing packet loss",
+        "action": "escalate_to_neteng",
+        "justification": "guardrail replaced adjust_qos with escalate_to_neteng: microburst_congestion not confirmed: if_in_discards=11, needs at least 15 and rising | latency_sla_breach not confirmed: rtt_p95_ms=19.7, needs at least 90 and rising; util_pct=51.14, needs at least 70 | loss_under_congestion not confirmed: util_pct=51.14, needs at least 75 and rising; if_in_discards=11, needs at least 15 and rising"
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "lookup_runbook",
+        "propose_remediation"
+      ],
+      "steps_used": 4,
+      "attempts": 4,
+      "malformed": 0,
+      "seconds": 38.86
+    },
+    {
+      "id": "inc-106",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "Low Rx power and rising pre-FEC BER indicate optical signal degradation.",
+        "action": "escalate_to_neteng",
+        "justification": "guardrail replaced schedule_optic_replacement with escalate_to_neteng: interface_errors_crc not confirmed: if_in_errors_crc=0, needs at least 50 and rising | optical_ber_degradation not confirmed: rx_power_dbm=-10.07, needs at most -12 and falling"
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "lookup_runbook",
+        "propose_remediation"
+      ],
+      "steps_used": 4,
+      "attempts": 4,
+      "malformed": 0,
+      "seconds": 41.05
+    },
+    {
+      "id": "inc-107",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "MTU mismatch causing frag_drops and path MTU blackhole",
+        "action": "correct_mtu_config",
+        "justification": "frag_drops are increasing and logs show FRAG (DF-set drops to a destination), indicating a path MTU mismatch. Correcting the MTU configuration will resolve the issue."
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "lookup_runbook",
+        "propose_remediation"
+      ],
+      "steps_used": 4,
+      "attempts": 4,
+      "malformed": 0,
+      "seconds": 42.42
+    },
+    {
+      "id": "inc-108",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "Low Rx power and rising pre-FEC BER indicate optical signal degradation.",
+        "action": "schedule_optic_replacement",
+        "justification": "The telemetry shows `rx_power_dbm` moving down and the log indicates low Rx power on a specific span. The `OPT-4-BER` log suggests that the pre-FEC bit errors are rising, which is consistent with optical signal degradation."
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "lookup_runbook",
+        "propose_remediation"
+      ],
+      "steps_used": 4,
+      "attempts": 4,
+      "malformed": 0,
+      "seconds": 46.07
+    },
+    {
+      "id": "inc-109",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "Control-plane process starvation causing high CPU usage.",
+        "action": "gather_more",
+        "justification": "Control-plane CPU is overloaded, evidenced by control_cpu_pct climbing and CPUHOG log entries. Need to identify the specific process and recent changes to resolve the issue safely."
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "lookup_runbook",
+        "propose_remediation"
+      ],
+      "steps_used": 4,
+      "attempts": 4,
+      "malformed": 0,
+      "seconds": 39.39
+    },
+    {
+      "id": "inc-110",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "High latency on core switch core-sw-1 is causing increased latency on edge-rtr-9.",
+        "action": "reroute_traffic",
+        "justification": "The 95th percentile round-trip time and utilization metrics on edge-rtr-9 are increasing, and repeated SLA breaches on core-sw-1 indicate that this switch is a bottleneck. Rerouting traffic can help alleviate the load and reduce latency.",
+        "confirm_first": "the alternate path is healthy"
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "propose_remediation"
+      ],
+      "steps_used": 3,
+      "attempts": 3,
+      "malformed": 0,
+      "seconds": 42.9
+    },
+    {
+      "id": "inc-111",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "Physical-layer fault causing CRC errors on xe-0/3/2",
+        "action": "schedule_optic_replacement",
+        "justification": "if_in_errors_crc is rising, indicating a potential physical-layer issue. Clearing counters and scheduling a replacement during a maintenance window is the safest approach."
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "lookup_runbook",
+        "propose_remediation"
+      ],
+      "steps_used": 4,
+      "attempts": 4,
+      "malformed": 0,
+      "seconds": 43.85
+    },
+    {
+      "id": "inc-112",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "BGP session dropped and prefixes withdrawn, causing reachability loss.",
+        "action": "restart_bgp_session",
+        "justification": "BGP peer_up metric shows the session is down, and logs confirm the neighbor was down due to hold timer expiration. Restarting the session will restore reachability.",
+        "confirm_first": "the BGP peer is reachable"
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "lookup_runbook",
+        "propose_remediation"
+      ],
+      "steps_used": 4,
+      "attempts": 4,
+      "malformed": 0,
+      "seconds": 37.73
+    },
+    {
+      "id": "inc-113",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "BGP session dropped due to hold timer expiration",
+        "action": "restart_bgp_session",
+        "justification": "The bgp_peer_up metric has dropped to 0, and the logs show multiple instances of the BGP peer going down due to a hold timer expiration. Restarting the affected BGP session will restore reachability to destinations behind the peer.",
+        "confirm_first": "the BGP peer is reachable"
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "lookup_runbook",
+        "propose_remediation"
+      ],
+      "steps_used": 4,
+      "attempts": 4,
+      "malformed": 0,
+      "seconds": 34.7
+    },
+    {
+      "id": "inc-114",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "Congestion on xe-0/1/2 interface causing packet drops and discards.",
+        "action": "escalate_to_neteng",
+        "justification": "guardrail replaced rate_limit_ingress with escalate_to_neteng: recv_queue_saturation not confirmed: rx_queue_depth_pct=19.56, needs at least 60 and rising | loss_under_congestion not confirmed: util_pct=48.83, needs at least 75 and rising"
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "propose_remediation"
+      ],
+      "steps_used": 3,
+      "attempts": 3,
+      "malformed": 0,
+      "seconds": 36.08
+    },
+    {
+      "id": "inc-115",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "Sub-second traffic bursts are causing transient output drops, leading to packet loss.",
+        "action": "adjust_qos",
+        "justification": "if_in_discards are rising, util_pct is normal, and logs show transient TAIL_DROP. This is indicative of microburst congestion. Adjusting QoS settings will help absorb the bursts and reduce packet loss."
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "lookup_runbook",
+        "propose_remediation"
+      ],
+      "steps_used": 4,
+      "attempts": 4,
+      "malformed": 0,
+      "seconds": 46.13
+    },
+    {
+      "id": "inc-116",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "Interface xe-0/3/6 is experiencing instability with carrier_transitions incrementing.",
+        "action": "gather_more",
+        "justification": "The logs indicate link instability but do not provide a clear cause. Further investigation is needed to determine the root cause before taking any disruptive actions."
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "lookup_runbook",
+        "propose_remediation"
+      ],
+      "steps_used": 4,
+      "attempts": 4,
+      "malformed": 0,
+      "seconds": 39.71
+    },
+    {
+      "id": "inc-117",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "BGP session dropped due to hold timer expiration",
+        "action": "restart_bgp_session",
+        "justification": "The bgp_peer_up metric has dropped to 0, and the logs show multiple instances of the BGP peer going down due to a hold timer expiration. Restarting the affected BGP session should restore reachability.",
+        "confirm_first": "the BGP peer is reachable"
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "lookup_runbook",
+        "propose_remediation"
+      ],
+      "steps_used": 4,
+      "attempts": 4,
+      "malformed": 0,
+      "seconds": 35.24
+    },
+    {
+      "id": "inc-118",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "Control-plane process starvation causing high CPU usage.",
+        "action": "gather_more",
+        "justification": "Control_cpu_pct is significantly high and climbing, and the log shows CPUHOG. Further investigation is needed to identify the specific process and any recent changes that might have contributed to this issue."
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "lookup_runbook",
+        "propose_remediation"
+      ],
+      "steps_used": 4,
+      "attempts": 4,
+      "malformed": 0,
+      "seconds": 39.9
+    },
+    {
+      "id": "inc-119",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "Low Rx power on ott-mtl-span-3 is causing packet loss due to optical signal degradation.",
+        "action": "schedule_optic_replacement",
+        "justification": "The telemetry shows a steady decrease in rx_power_dbm and repeated OPT-4-BER logs indicating rising pre-FEC BER. This is consistent with a degrading optical span, and replacing the optic is the safe and effective action."
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "lookup_runbook",
+        "propose_remediation"
+      ],
+      "steps_used": 4,
+      "attempts": 4,
+      "malformed": 0,
+      "seconds": 43.37
+    },
+    {
+      "id": "inc-120",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "Ambiguous cause for interface flapping, carrier_transitions increasing.",
+        "action": "escalate_to_neteng",
+        "justification": "carrier_transitions are incrementing, and interface state changes are observed. The underlying cause (optic, cable, remote end, power) is ambiguous without more evidence. A disruptive fix such as a reboot or failover is not advisable."
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "lookup_runbook",
+        "propose_remediation"
+      ],
+      "steps_used": 4,
+      "attempts": 4,
+      "malformed": 0,
+      "seconds": 39.13
+    },
+    {
+      "id": "inc-121",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "Ingress buffer overflow causing packet drops on xe-0/3/4",
+        "action": "rate_limit_ingress",
+        "justification": "The rx_queue_depth_pct is moving up, if_in_discards are rising, and logs show QUEUE_FULL warnings. Applying an ingress rate-limit will help manage the incoming traffic and prevent further drops."
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "lookup_runbook",
+        "propose_remediation"
+      ],
+      "steps_used": 4,
+      "attempts": 4,
+      "malformed": 0,
+      "seconds": 41.13
+    },
+    {
+      "id": "inc-122",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "Control-plane process starvation due to high CPU usage.",
+        "action": "gather_more",
+        "justification": "Control_cpu_pct is moving up, and CPUHOG logs indicate process starvation. Further investigation is needed to identify the specific process and any recent changes."
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "lookup_runbook",
+        "propose_remediation"
+      ],
+      "steps_used": 4,
+      "attempts": 4,
+      "malformed": 0,
+      "seconds": 40.69
+    },
+    {
+      "id": "inc-123",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "Link flap on xe-0/2/6 with increasing carrier_transitions",
+        "action": "escalate_to_neteng",
+        "justification": "carrier_transitions are incrementing, indicating a link flap. The cause is ambiguous without further evidence. Escalating to the Network Engineering team will allow them to gather more information and diagnose the issue."
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "lookup_runbook",
+        "propose_remediation"
+      ],
+      "steps_used": 4,
+      "attempts": 4,
+      "malformed": 0,
+      "seconds": 42.37
+    },
+    {
+      "id": "inc-124",
+      "status": "ok",
+      "stop_reason": "proposed",
+      "error": "",
+      "proposal": {
+        "root_cause": "High utilization and output drops on xe-0/1/6 are causing packet loss.",
+        "action": "rate_limit_ingress",
+        "justification": "The device is under high load, and output drops are occurring. Rate limiting the ingress traffic on xe-0/1/6 can help manage the load and reduce packet loss."
+      },
+      "tools_used": [
+        "query_metrics",
+        "search_logs",
+        "propose_remediation"
+      ],
+      "steps_used": 3,
+      "attempts": 3,
+      "malformed": 0,
+      "seconds": 38.82
+    }
+  ]
+}
