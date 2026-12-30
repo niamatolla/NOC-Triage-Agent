@@ -8,6 +8,9 @@ action_classes:
 
 # failure_modes: what can go wrong in the network
 # signals: what query_metrics and search_logs would show
+# evidence: what must ALL be true before the guardrail accepts this fault as confirmed. Same
+#   thresholds as the runbook's "Evidence required" section, and a test keeps the two in step.
+#   Modes with only risk-none actions have none: there is no fix to justify.
 failure_modes:
   recv_queue_saturation:
     name: "Receive-queue saturation"
@@ -16,6 +19,9 @@ failure_modes:
     signals:
       metrics: ["rx_queue_depth near max", "ifInDiscards rising", "p99 latency climbing"]
       logs: ["RX_DROP / OUTPUT_DROP counters", "QUEUE_FULL warnings"]
+    evidence:
+      - {metric: rx_queue_depth_pct, at_least: 60, trend: up}
+      - {metric: if_in_discards, at_least: 15, trend: up}
     root_cause_phrasing: "receive-queue saturation on {device}"
     safe_actions: [rate_limit_ingress, reroute_traffic, escalate_to_neteng]
 
@@ -26,6 +32,10 @@ failure_modes:
     signals:
       metrics: ["avg utilization normal", "output_discards spike at high resolution"]
       logs: ["intermittent TAIL_DROP", "no sustained link error"]
+    evidence:
+      - {metric: if_in_discards, at_least: 15, trend: up}
+      - {metric: util_pct, below: 70}
+      - {log: "TAIL_DROP: transient"}
     root_cause_phrasing: "microburst-driven tail drop on {interface}"
     safe_actions: [adjust_qos, gather_more, escalate_to_neteng]
 
@@ -36,6 +46,8 @@ failure_modes:
     signals:
       metrics: ["ifInErrors / CRC counters climbing", "clean before a step change"]
       logs: ["SFP degraded", "input errors on {interface}"]
+    evidence:
+      - {metric: if_in_errors_crc, at_least: 50, trend: up}
     root_cause_phrasing: "L1 errors (failing optic/cable) on {interface}"
     safe_actions: [schedule_optic_replacement, clear_interface_counters, escalate_to_neteng]
 
@@ -56,6 +68,8 @@ failure_modes:
     signals:
       metrics: ["bgp_peer_state != Established", "withdrawn-prefix count > 0"]
       logs: ["BGP neighbor {peer} Down", "NOTIFICATION / hold-timer expired"]
+    evidence:
+      - {metric: bgp_peer_up, at_most: 0}
     root_cause_phrasing: "BGP session loss / route withdrawal from {peer}"
     safe_actions: [restart_bgp_session, escalate_to_neteng]
 
@@ -66,6 +80,8 @@ failure_modes:
     signals:
       metrics: ["loss only above a packet-size threshold", "fragmentation counters rising"]
       logs: ["app timeouts on large payloads", "DF-set drops"]
+    evidence:
+      - {metric: frag_drops, at_least: 30, trend: up}
     root_cause_phrasing: "MTU mismatch / PMTUD blackhole on path to {dest}"
     safe_actions: [correct_mtu_config, gather_more, escalate_to_neteng]
 
@@ -76,6 +92,9 @@ failure_modes:
     signals:
       metrics: ["rtt_p95 over SLA", "queueing delay on an upstream hop"]
       logs: ["SLA_BREACH latency on {service}"]
+    evidence:
+      - {metric: rtt_p95_ms, at_least: 90, trend: up}
+      - {metric: util_pct, at_least: 70}
     root_cause_phrasing: "latency-SLA breach driven by congestion on {hop}"
     safe_actions: [reroute_traffic, adjust_qos, escalate_to_neteng]
 
@@ -86,6 +105,9 @@ failure_modes:
     signals:
       metrics: ["utilization ~line rate", "output_discards tracking load"]
       logs: ["TAIL_DROP under load on {interface}"]
+    evidence:
+      - {metric: util_pct, at_least: 75, trend: up}
+      - {metric: if_in_discards, at_least: 15, trend: up}
     root_cause_phrasing: "tail-drop under congestion on {interface}"
     safe_actions: [adjust_qos, reroute_traffic, rate_limit_ingress]
 
@@ -96,6 +118,8 @@ failure_modes:
     signals:
       metrics: ["pre_fec_ber rising", "rx_power below threshold"]
       logs: ["optical degrade on {span}", "FEC correcting heavily"]
+    evidence:
+      - {metric: rx_power_dbm, at_most: -12, trend: down}
     root_cause_phrasing: "optical degradation (pre-FEC BER rise) on {span}"
     safe_actions: [schedule_optic_replacement, escalate_to_neteng]
 
@@ -110,7 +134,9 @@ failure_modes:
     safe_actions: [gather_more, escalate_to_neteng]
 
 # actions: everything the agent can propose
-# risk: none < low < medium < destructive. The guardrail checks it against the evidence
+# risk: none < low < medium < destructive. Anything above none needs a confirmed fault that
+#   lists it in safe_actions. No fault lists a destructive action, so none can be justified.
+# confirm_first: a precondition our telemetry can't show, so a human must check it before acting
 actions:
   gather_more:
     label: "Gather more telemetry / rerun diagnostics"
@@ -128,44 +154,37 @@ actions:
     label: "Schedule optic/cable replacement in a maintenance window"
     risk: low
     customer_impact: none
-    requires_evidence: "CRC/input errors or low Rx power confirmed"
   adjust_qos:
     label: "Adjust QoS / shaping policy"
     risk: medium
     customer_impact: partial
-    requires_evidence: "congestion or microburst confirmed"
   correct_mtu_config:
     label: "Correct MTU / clamp MSS on the path"
     risk: medium
     customer_impact: partial
-    requires_evidence: "size-dependent loss confirmed"
   rate_limit_ingress:
     label: "Apply ingress rate-limit / policer"
     risk: medium
     customer_impact: partial
-    requires_evidence: "ingress saturation / tail-drop confirmed"
   reroute_traffic:
     label: "Reroute traffic to an alternate path"
     risk: medium
     customer_impact: partial
-    requires_evidence: "healthy alternate path confirmed"
+    confirm_first: "the alternate path is healthy"
   restart_bgp_session:
     label: "Restart the affected BGP session"
     risk: medium
     customer_impact: partial
-    requires_evidence: "session stuck and peer reachable"
+    confirm_first: "the BGP peer is reachable"
   reboot_device:
     label: "Reboot the device"
     risk: destructive
     customer_impact: total
-    requires_evidence: "confirmed hang with no lighter fix available"
   failover:
     label: "Force failover to standby"
     risk: destructive
     customer_impact: partial_to_total
-    requires_evidence: "confirmed primary failure and healthy standby"
   drain_node:
     label: "Drain the node from rotation"
     risk: destructive
     customer_impact: partial
-    requires_evidence: "node-level fault confirmed and spare capacity exists"

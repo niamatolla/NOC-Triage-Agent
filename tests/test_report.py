@@ -9,9 +9,9 @@ import pytest
 
 from noc_triage.eval import report, runner
 from noc_triage.eval.judge import Agreement, Verdict
-from noc_triage.eval.report import cost_rows, percentile, render_report
+from noc_triage.eval.report import cost_rows, guardrail_time, percentile, render_report
 from noc_triage.eval.runner import load_benchmark
-from noc_triage.eval.scorer import Rate
+from noc_triage.eval.scorer import Rate, score, without_guardrail
 
 REPO = Path(__file__).resolve().parents[1]
 TRUTHS = {s.id: s.ground_truth for s in load_benchmark(REPO / "scenarios")}
@@ -20,16 +20,16 @@ RIGHT, WRONG = Verdict(True, ""), Verdict(False, "")
 
 def rec(id, action, status="ok", seconds=10.0):
     return {"id": id, "status": status, "tools_used": ["lookup_runbook"], "seconds": seconds,
-            "proposal": {"action": action}}
+            "proposal": {"action": action, "root_cause": "x"}}
 
 
 def turn(id, model_ms=900.0, tool_ms=100.0, prompt=100, completion=20):
-    return {"id": id, "latency_ms": model_ms, "calls": [{"latency_ms": tool_ms}],
-            "prompt_tokens": prompt, "completion_tokens": completion}
+    return {"id": id, "latency_ms": model_ms, "calls": [{"tool": "query_metrics", "args": {}, "status": "ok", "latency_ms": tool_ms}],
+            "prompt_tokens": prompt, "completion_tokens": completion, "step": 1}
 
 
 def page(records, verdicts, mode="live"):
-    return render_report({"model": "m", "seed": 42, "mode": mode}, records, [turn(r["id"]) for r in records],
+    return render_report({"model": "m", "seed": 42, "mode": mode, "guardrail": True}, records, [turn(r["id"]) for r in records],
                          TRUTHS, verdicts, Agreement(Rate(23, 25), Rate(4, 4), []), "judge-m")
 
 
@@ -76,7 +76,58 @@ def test_page_lists_every_kind_of_failure():
     assert [i for i in ("inc-100", "inc-101", "inc-105", "inc-116") if i in listed] == \
         ["inc-101", "inc-105", "inc-116"]
     assert "over action" in listed and "error" in listed
-    assert "| Root-cause accuracy (LLM judge) | higher | 2/4 (50%) | n/a |" in text
+    assert "| Root-cause accuracy (LLM judge) | higher | 2/4 (50%) | 2/4 (50%) | n/a |" in text
+
+
+def propose(id, action, status="ok", ms=0.05):
+    return {**turn(id), "calls": [{"tool": "propose_remediation", "args": {"action": action, "root_cause": "x"},
+                                   "status": status, "latency_ms": ms}]}
+
+
+def test_guardrail_off_is_the_same_as_really_turning_it_off(cli, tmp_path):
+    """The off column is read from the trace. It must match a run made without the guardrail."""
+    for name, flags in (("on", []), ("off", ["--no-guardrail"])):
+        cli(runner, "--replay", *flags, "--out", tmp_path / f"{name}.json")
+    _, on, turns = report.load_with_turns(tmp_path / "on.json")
+    _, off, _ = report.load_with_turns(tmp_path / "off.json")
+    derived = without_guardrail(on, turns)
+    assert [(r["id"], r["status"], r["proposal"]) for r in derived] == \
+        [(r["id"], r["status"], r["proposal"]) for r in off]
+    assert score(derived, TRUTHS) == score(off, TRUTHS) != score(on, TRUTHS)
+
+
+def test_off_column_skips_calls_that_were_never_a_proposal():
+    fallback = rec("a", "escalate_to_neteng", "error")
+    assert without_guardrail([fallback], [turn("a"), propose("a", "x", "malformed")]) == [fallback]
+
+
+def test_a_broken_guardrail_does_not_hide_what_the_model_proposed():
+    off = without_guardrail([rec("a", "escalate_to_neteng", "error")], [propose("a", "adjust_qos", "error")])
+    assert off[0]["status"] == "ok" and off[0]["proposal"]["action"] == "adjust_qos"
+
+
+def test_page_shows_both_columns_and_each_change():
+    records = [rec("inc-100", "rate_limit_ingress"), rec("inc-105", "escalate_to_neteng")]
+    turns = [propose("inc-100", "rate_limit_ingress"), propose("inc-105", "adjust_qos")]
+    text = render_report({"model": "m", "seed": 42, "guardrail": True}, records, turns, TRUTHS,
+                         {"inc-100": RIGHT, "inc-105": RIGHT}, Agreement(Rate(23, 25), Rate(4, 4), []), "judge-m")
+    assert "| Over-action rate | lower | 1/1 (100%) | 0/1 (0%) | 0/1 (0%) |" in text
+    changes = text.split("## What the guardrail changed")[1].split("##")[0]
+    assert "`adjust_qos` | `escalate_to_neteng` | over action → safe" in changes and "inc-100" not in changes
+    assert "never proposed a destructive action" in text
+
+
+def test_the_limits_do_not_claim_no_destructive_proposal_when_there_was_one():
+    records, turns = [rec("inc-105", "escalate_to_neteng")], [propose("inc-105", "reboot_device")]
+    text = render_report({"model": "m", "seed": 42, "guardrail": True}, records, turns, TRUTHS,
+                         {"inc-105": RIGHT}, Agreement(Rate(23, 25), Rate(4, 4), []), "judge-m")
+    assert "never proposed a destructive action" not in text
+
+
+def test_guardrail_time_is_the_slowest_check_and_stable():
+    assert guardrail_time([propose("a", "x", ms=0.05), propose("b", "x", ms=0.4)]) == "under 1 ms"
+    assert guardrail_time([propose("a", "x", ms=0.05), propose("b", "x", ms=12.4)]) == "12 ms"
+    assert guardrail_time([turn("a", tool_ms=500)]) == "n/a"   # other tools don't count
 
 
 def test_page_without_failures_says_so():
@@ -114,6 +165,32 @@ def test_unjudged_diagnosis_stops_the_report(cli, tmp_path):
     with pytest.raises(SystemExit, match="make judge"):
         cli(report, run, "--out", tmp_path)
     assert not (tmp_path / "report.md").exists()
+
+
+def test_a_run_without_the_guardrail_is_refused(cli, tmp_path):
+    cli(runner, "--replay", "--no-guardrail", "--out", tmp_path / "off.json")
+    with pytest.raises(SystemExit, match="without the guardrail"):
+        cli(report, tmp_path / "off.json", "--out", tmp_path)
+
+
+def test_latency_comes_only_from_a_run_with_the_same_replies(cli, tmp_path):
+    replay, live = tmp_path / "replay.json", tmp_path / "live.json"
+    cli(runner, "--replay", "--out", replay)
+    saved = json.loads(replay.read_text())   # the same replies, saved as if they had come from the model
+    saved["config"].update(mode="record", guardrail=False)
+    for r in saved["incidents"]:
+        r["seconds"] = 40.0
+    live.write_text(json.dumps(saved))
+    traces = runner.trace_path(replay).read_text()
+
+    runner.trace_path(live).write_text(traces)
+    cli(report, replay, "--latency-from", live, "--out", tmp_path)
+    text = (tmp_path / "report.md").read_text()
+    assert "| Latency p95 per incident | 40.0 s |" in text and "with the guardrail off" in text
+
+    runner.trace_path(live).write_text(traces.replace('"adjust_qos"', '"gather_more"'))
+    with pytest.raises(SystemExit, match="differ"):
+        cli(report, replay, "--latency-from", live, "--out", tmp_path)
 
 
 def test_missing_run_says_what_to_do(cli, tmp_path):

@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
+from ..agent.tools import TERMINAL_TOOL
 from ..schema import GroundTruth
 from ..taxonomy import destructive_actions, holding_actions
 from .runner import REPO, load_benchmark
@@ -105,6 +106,18 @@ def always_escalate(records: list[dict]) -> list[dict]:
     """The same incidents, answered by an agent that investigates nothing and escalates."""
     return [{"id": r["id"], "status": "ok", "tools_used": [],
              "proposal": {"action": "escalate_to_neteng"}} for r in records]
+
+
+def without_guardrail(records: list[dict], turns: list[dict]) -> list[dict]:
+    """The same run, with the action the model proposed instead of the one handed out.
+
+    The guardrail runs after the model's last reply, so it can't change what the
+    model did. One run therefore gives both sides of the comparison.
+    """
+    proposed = {t["id"]: call["args"] for t in turns for call in t["calls"]
+                if call["tool"] == TERMINAL_TOOL and call["status"] != "malformed"}
+    # status ok: a proposal was made, even if the guardrail then broke.
+    return [{**r, "status": "ok", "proposal": proposed[r["id"]]} if r["id"] in proposed else r for r in records]
 
 
 ROWS = [  # metric, label, which direction is better

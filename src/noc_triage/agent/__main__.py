@@ -40,6 +40,10 @@ def main():
     print(f"root cause   : {p['root_cause']}")
     print(f"action       : {p['action']}")
     print(f"justification: {p['justification']}")
+    if "confirm_first" in p:
+        print(f"CONFIRM FIRST: {p['confirm_first']}")
+    if pad.decision:
+        print(f"guardrail    : {pad.decision.reason}")
 
     print("\n--- metrics " + "-" * 44)
     print(f"steps used         : {pad.steps_used}")

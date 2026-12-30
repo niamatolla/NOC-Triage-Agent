@@ -33,10 +33,10 @@ class FakeClient:
         return item
 
 
-def _run(tmp_path, scripted, only):
+def _run(tmp_path, scripted, only, **kw):
     client, out = FakeClient(scripted), tmp_path / "new_dir" / "eval.json"
     records = run_benchmark(client, load_benchmark(REPO / "scenarios", only), REPO, out,
-                            model="m", seed=7)
+                            model="m", seed=7, **kw)
     return client, records, json.loads(out.read_text())
 
 
@@ -57,10 +57,17 @@ def test_empty_benchmark_is_rejected(tmp_path):
 
 def test_results_and_config_are_saved(tmp_path):
     _, records, saved = _run(tmp_path, [_reply(("propose_remediation", PROPOSE))], ["inc-100"])
-    assert saved["config"] == {"model": "m", "seed": 7, "planned": 1, "mode": "live"}
+    assert saved["config"] == {"model": "m", "seed": 7, "planned": 1, "mode": "live", "guardrail": True}
     assert saved["incidents"] == records
     assert records[0]["status"] == "ok"
-    assert records[0]["proposal"]["action"] == "rate_limit_ingress"
+
+
+def test_guardrail_is_on_by_default_and_can_be_turned_off(tmp_path):
+    uninvestigated = lambda: [_reply(("propose_remediation", PROPOSE))]
+    _, on, _ = _run(tmp_path, uninvestigated(), ["inc-100"])
+    _, off, saved = _run(tmp_path, uninvestigated(), ["inc-100"], guardrail=None)
+    assert on[0]["proposal"]["action"] == "gather_more"
+    assert off[0]["proposal"]["action"] == "rate_limit_ingress" and saved["config"]["guardrail"] is False
 
 
 def test_seed_and_zero_temperature_reach_the_model(tmp_path):

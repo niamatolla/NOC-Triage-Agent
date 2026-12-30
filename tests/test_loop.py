@@ -80,7 +80,7 @@ def test_enum_validation_rejects_unknown_action():
               '{"root_cause":"x","action":"delete_everything","justification":"y"}')]),  # bad enum
         _resp(calls=[_call("2", "propose_remediation", PROPOSE)]),
     ])
-    pad = run_incident(client, SCN, REPO)
+    pad = run_incident(client, SCN, REPO, guardrail=None)   # it proposes without evidence
     assert pad.malformed == 1
     assert pad.proposal["action"] == "rate_limit_ingress"
 
