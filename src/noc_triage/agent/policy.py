@@ -7,9 +7,11 @@ intercept() holds whatever guardrail is plugged in to two rules:
   - it can only make a proposal more cautious, never swap in a different fix
   - if it crashes, the incident goes to a human instead of the fix going out
 
-check_evidence() asks whether the telemetry the agent gathered justifies an
-action: some fault that the action safely fixes must be confirmed. The rules
-are in taxonomy.yaml. The model's own diagnosis and justification are ignored.
+check_action() is the policy itself, in two steps. Destructive actions are
+refused whatever the evidence says. For the rest, check_evidence() asks whether
+the telemetry the agent gathered confirms a fault that the action safely fixes.
+The rules are in taxonomy.yaml. The model's own diagnosis and justification are
+ignored.
 """
 from __future__ import annotations
 
@@ -17,7 +19,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from ..taxonomy import actions, failure_modes, holding_actions
+from ..taxonomy import actions, destructive_actions, failure_modes, holding_actions
 from .telemetry import Reading, parse_log_lines, parse_metrics
 
 if TYPE_CHECKING:  # loop.py imports this module, so a real import would be circular
@@ -83,9 +85,9 @@ class Rule:
 
 
 @dataclass(frozen=True)
-class EvidenceCheck:
+class ActionCheck:
     supported: bool
-    detail: str              # the readings that confirm the fault, or what is missing
+    detail: str              # the readings that confirm the fault, or why the action is refused
     confirm_first: str = ""  # what a human must still check before acting
 
 
@@ -104,10 +106,10 @@ def _check_rule(rule: Rule, metric_results: list[dict[str, Reading]], log_lines:
     return False, f"{rule.metric}={readings[-1].last:g}, needs {rule}"
 
 
-def check_evidence(action: str, trace: list[Step]) -> EvidenceCheck:
+def check_evidence(action: str, trace: list[Step]) -> ActionCheck:
     """Does the telemetry in the trace justify this action?"""
     if action in holding_actions():
-        return EvidenceCheck(True, "changes nothing on the network, so it needs no evidence")
+        return ActionCheck(True, "changes nothing on the network, so it needs no evidence")
 
     metric_results = [parse_metrics(s.result) for s in trace if s.tool == "query_metrics" and s.status == "ok"]
     log_lines = [line for s in trace if s.tool == "search_logs" and s.status == "ok"
@@ -119,7 +121,20 @@ def check_evidence(action: str, trace: list[Step]) -> EvidenceCheck:
             continue
         checks = [_check_rule(Rule(**rule), metric_results, log_lines) for rule in fault["evidence"]]
         if all(met for met, _ in checks):
-            return EvidenceCheck(True, f"{name} confirmed: " + "; ".join(text for _, text in checks),
+            return ActionCheck(True, f"{name} confirmed: " + "; ".join(text for _, text in checks),
                                  actions()[action].get("confirm_first", ""))
         gaps.append(f"{name} not confirmed: " + "; ".join(text for met, text in checks if not met))
-    return EvidenceCheck(False, " | ".join(gaps) or f"no runbook lists {action} as a safe action")
+    return ActionCheck(False, " | ".join(gaps) or f"no runbook lists {action} as a safe action")
+
+
+def check_action(action: str, trace: list[Step]) -> ActionCheck:
+    """May the agent recommend this action?
+
+    A scenario's forbidden_actions list is deliberately not used here: it is part
+    of the benchmark's answer key, and a real incident has none. The tests use it
+    to check that this function refuses everything on it.
+    """
+    # First and on its own, so a wrong safe_actions entry in the taxonomy can't let one through.
+    if action in destructive_actions():
+        return ActionCheck(False, f"{action} is destructive: only a human may decide it, whatever the evidence")
+    return check_evidence(action, trace)
