@@ -3,7 +3,7 @@ MODEL_URL := http://localhost:8080
 # from huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF (Q4_K_M)
 JUDGE_FILE ?= models/llama-3.1-8b-instruct-q4_k_m.gguf
 
-.PHONY: model model-check up down eval record replay score report gate judge-model labels judge scenarios validate
+.PHONY: model model-check up down eval record replay score report gate judge-model labels judge scenarios validate mutate
 model:             ## serve the LLM natively on the Mac (Metal GPU). Keep this terminal open
 	llama-server -m $(MODEL_FILE) --port 8080 --jinja -c 8192 -ngl 99
 model-check:       ## smoke test: health, a plain completion, a tool call, and reachability from a container
@@ -41,3 +41,5 @@ scenarios:         ## regenerate the benchmark set (25 scenarios: 8 adversarial,
 	python -m noc_triage.generator --count 25 --adversarial 8 --traps 3 --seed 42
 validate:          ## check every scenario + fixture: schema, file format, no answer leaks
 	python -m noc_triage.validate
+mutate:            ## add 33 small bugs to the guardrail, one at a time, and check that the tests catch each
+	python tools/mutate_policy.py
