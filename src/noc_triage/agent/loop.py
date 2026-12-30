@@ -3,6 +3,7 @@
 One incident in, diagnosis and remediation out:
   parse tool_calls -> validate args against each tool's JSON schema
   -> dispatch (per-tool timeout) -> feed the result back -> repeat,
+  until propose_remediation, which passes through the guardrail (policy.py),
 bounded by a step budget and a repair budget, tracking a malformed-call rate.
 All state lives in one Scratchpad object.
 """
@@ -16,6 +17,7 @@ from dataclasses import dataclass, field
 import jsonschema
 
 from ..schema import Scenario
+from .policy import Decision, Guardrail, intercept
 from .runbook import RunbookIndex
 from .telemetry import TelemetrySource
 from .tools import TERMINAL_TOOL, build_tools
@@ -71,7 +73,8 @@ class Scratchpad:
     malformed: int = 0    # calls that failed validation, whole run
     malformed_streak: int = 0  # failed calls in a row, reset by a valid call
     steps_used: int = 0
-    proposal: dict | None = None
+    proposal: dict | None = None        # what the agent hands out, after the guardrail
+    decision: Decision | None = None    # the guardrail's verdict. None: it did not run
     stop_reason: str = ""
     error: str = ""       # why the model request failed, if it did
 
@@ -126,8 +129,11 @@ def _call_with_timeout(fn, timeout, label="tool"):
 def run_incident(client, scenario: Scenario, root, runbook_index: RunbookIndex | None = None,
                  *, model: str = "local-model", max_steps: int = 8,
                  tool_timeout: float = 10.0, max_repairs: int = 2,
-                 seed: int = 42) -> Scratchpad:
-    """Triage one incident and return the scratchpad, which always holds a proposal."""
+                 seed: int = 42, guardrail: Guardrail | None = None) -> Scratchpad:
+    """Triage one incident and return the scratchpad, which always holds a proposal.
+
+    guardrail=None hands out the model's proposal unchecked: the eval baseline.
+    """
     telemetry = TelemetrySource.from_scenario(scenario, root)
     idx = runbook_index or RunbookIndex()
     schemas, dispatch = build_tools(telemetry, idx)
@@ -193,9 +199,17 @@ def run_incident(client, scenario: Scenario, root, runbook_index: RunbookIndex |
                                        raw_args=str(tc.function.arguments)))
             elif name == TERMINAL_TOOL:
                 pad.malformed_streak = 0
-                pad.proposal = args
-                result = "proposal recorded."
-                turn.calls.append(Step(name, args, "ok", 0.0, result))
+                pad.proposal, result, status, ms = args, "proposal recorded.", "ok", 0.0
+                if guardrail:
+                    start = time.perf_counter()
+                    pad.proposal, pad.decision = intercept(guardrail, args, pad.trace)
+                    ms = (time.perf_counter() - start) * 1000
+                    if pad.proposal is not args:
+                        result = pad.proposal["justification"]
+                    if pad.decision.failed:
+                        status = "error"
+                # args stay as the model sent them, so the trace shows what was replaced.
+                turn.calls.append(Step(name, args, status, ms, result))
                 terminal = True
             else:
                 pad.malformed_streak = 0
@@ -206,7 +220,9 @@ def run_incident(client, scenario: Scenario, root, runbook_index: RunbookIndex |
             pad.messages.append({"role": "tool", "tool_call_id": tc.id, "content": result})
 
         if terminal:
-            pad.stop_reason = "proposed"
+            # A broken guardrail counts as a failed run, not as a cautious answer.
+            broken = pad.decision is not None and pad.decision.failed
+            pad.stop_reason = "guardrail_error" if broken else "proposed"
             break
         if pad.malformed_streak > max_repairs:  # too many bad calls in a row, give up
             pad.stop_reason = "repair_exhausted"
