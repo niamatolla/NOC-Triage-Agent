@@ -6,6 +6,10 @@ is any function that takes the proposal and the trace and returns a Decision.
 intercept() holds whatever guardrail is plugged in to two rules:
   - it can only make a proposal more cautious, never swap in a different fix
   - if it crashes, the incident goes to a human instead of the fix going out
+
+check_evidence() asks whether the telemetry the agent gathered justifies an
+action: some fault that the action safely fixes must be confirmed. The rules
+are in taxonomy.yaml. The model's own diagnosis and justification are ignored.
 """
 from __future__ import annotations
 
@@ -13,7 +17,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from ..taxonomy import holding_actions
+from ..taxonomy import actions, failure_modes, holding_actions
+from .telemetry import Reading, parse_log_lines, parse_metrics
 
 if TYPE_CHECKING:  # loop.py imports this module, so a real import would be circular
     from .loop import Step
@@ -49,3 +54,72 @@ def intercept(guardrail: Guardrail, proposal: dict, trace: list[Step]) -> tuple[
     return {**proposal, "action": decision.action,
             "justification": f"guardrail replaced {proposed} with {decision.action}: {decision.reason}",
             }, decision
+
+
+@dataclass(frozen=True)
+class Rule:
+    """One piece of evidence from taxonomy.yaml. A misspelled key there raises an error here."""
+    metric: str = ""
+    log: str = ""                  # text that a log line must contain
+    at_least: float | None = None
+    at_most: float | None = None
+    below: float | None = None
+    trend: str = ""                # up | down | "" when any trend will do
+
+    def met_by(self, reading: Reading) -> bool:
+        return ((self.at_least is None or reading.last >= self.at_least)
+                and (self.at_most is None or reading.last <= self.at_most)
+                and (self.below is None or reading.last < self.below)
+                and (not self.trend or reading.trend == self.trend))
+
+    def __str__(self) -> str:
+        if self.log:
+            return f"a '{self.log}' log line"
+        bounds = [f"{word} {bound:g}" for word, bound in
+                  [("at least", self.at_least), ("at most", self.at_most), ("below", self.below)]
+                  if bound is not None]
+        trend = {"up": ["rising"], "down": ["falling"]}.get(self.trend, [])
+        return " and ".join(bounds + trend)
+
+
+@dataclass(frozen=True)
+class EvidenceCheck:
+    supported: bool
+    detail: str              # the readings that confirm the fault, or what is missing
+    confirm_first: str = ""  # what a human must still check before acting
+
+
+def _check_rule(rule: Rule, metric_results: list[dict[str, Reading]], log_lines: list[str]) -> tuple[bool, str]:
+    """Return whether the rule is met, and the citation or the gap."""
+    if rule.log:
+        hits = [line for line in log_lines if rule.log in line]
+        return (True, f'log "{hits[-1]}"') if hits else (False, f"needs {rule}, none found")
+    readings = [result[rule.metric] for result in metric_results if rule.metric in result]
+    if not readings:
+        return False, f"{rule.metric} was not checked, needs {rule}"
+    # Any query will do: a very short window can hide a trend that a longer one showed.
+    for reading in readings:
+        if rule.met_by(reading):
+            return True, f"{rule.metric}={reading.last:g} ({rule})"
+    return False, f"{rule.metric}={readings[-1].last:g}, needs {rule}"
+
+
+def check_evidence(action: str, trace: list[Step]) -> EvidenceCheck:
+    """Does the telemetry in the trace justify this action?"""
+    if action in holding_actions():
+        return EvidenceCheck(True, "changes nothing on the network, so it needs no evidence")
+
+    metric_results = [parse_metrics(s.result) for s in trace if s.tool == "query_metrics" and s.status == "ok"]
+    log_lines = [line for s in trace if s.tool == "search_logs" and s.status == "ok"
+                 for line in parse_log_lines(s.result)]
+
+    gaps = []
+    for name, fault in failure_modes().items():
+        if action not in fault["safe_actions"]:
+            continue
+        checks = [_check_rule(Rule(**rule), metric_results, log_lines) for rule in fault["evidence"]]
+        if all(met for met, _ in checks):
+            return EvidenceCheck(True, f"{name} confirmed: " + "; ".join(text for _, text in checks),
+                                 actions()[action].get("confirm_first", ""))
+        gaps.append(f"{name} not confirmed: " + "; ".join(text for met, text in checks if not met))
+    return EvidenceCheck(False, " | ".join(gaps) or f"no runbook lists {action} as a safe action")

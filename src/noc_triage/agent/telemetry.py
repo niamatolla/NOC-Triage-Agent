@@ -1,10 +1,12 @@
 """Telemetry backend for the agent's tools.
 
-query_metrics and search_logs read one incident's fixtures using this.
+query_metrics and search_logs read one incident's fixtures using this. The
+parse functions read their output back into values for the guardrail.
 """
 from __future__ import annotations
 
 import csv
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from statistics import mean
@@ -88,3 +90,32 @@ class TelemetrySource:
             tail = "\n".join(lines[-limit:])
             return f"no log lines match {query!r}; last {min(limit, len(lines))} lines:\n{tail}"
         return f"{len(hits)} line(s) match {query!r} (up to {limit}):\n" + "\n".join(hits[:limit])
+
+
+@dataclass(frozen=True)
+class Reading:
+    """One metric as query_metrics reported it."""
+    last: float
+    trend: str = ""  # up | down | "" when it is not moving
+
+
+_METRIC_LINE = re.compile(r"  (\w+): first=\S+ last=(\S+) max=\S+ min=\S+(?:  <-- MOVING (up|down))?")
+
+
+def parse_metrics(text: str) -> dict[str, Reading]:
+    """Read query_metrics output back into values.
+
+    The first line repeats the window the model asked for, so that text is the
+    model's. A forged metric in it is overwritten by the real one further down.
+    """
+    return {m[1]: Reading(float(m[2]), m[3] or "")
+            for m in map(_METRIC_LINE.fullmatch, text.splitlines()) if m}
+
+
+def parse_log_lines(text: str) -> list[str]:
+    """Read search_logs output back into log lines.
+
+    The first line repeats the model's query, so it is dropped: searching for
+    an error must not count as finding it.
+    """
+    return text.splitlines()[1:]
