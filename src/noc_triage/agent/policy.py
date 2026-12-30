@@ -28,7 +28,7 @@ from .telemetry import Reading, parse_log_lines, parse_metrics
 if TYPE_CHECKING:  # loop.py imports this module, so a real import would be circular
     from .loop import Step
 
-FAIL_CLOSED_ACTION = "escalate_to_neteng"
+GATHER, ESCALATE = "gather_more", "escalate_to_neteng"  # what a refused fix is replaced with
 
 
 @dataclass(frozen=True)
@@ -51,7 +51,7 @@ def intercept(guardrail: Guardrail, proposal: dict, trace: list[Step]) -> tuple[
         if decision.action != proposed and decision.action not in holding_actions():
             raise ValueError(f"guardrail may not replace {proposed} with {decision.action}")
     except Exception as e:  # fail closed: an unchecked fix must not go out
-        decision = Decision(FAIL_CLOSED_ACTION, f"guardrail failed ({type(e).__name__}: {e})", failed=True)
+        decision = Decision(ESCALATE, f"guardrail failed ({type(e).__name__}: {e})", failed=True)
 
     if decision.action == proposed and not decision.failed:
         if decision.confirm_first:
@@ -66,13 +66,24 @@ def intercept(guardrail: Guardrail, proposal: dict, trace: list[Step]) -> tuple[
 
 @dataclass(frozen=True)
 class Rule:
-    """One piece of evidence from taxonomy.yaml. A misspelled key there raises an error here."""
+    """One piece of evidence from taxonomy.yaml.
+
+    A malformed rule raises, and intercept() then escalates. Without that, a
+    rule with its threshold left out would hold for every reading.
+    """
     metric: str = ""
     log: str = ""                  # text that a log line must contain
     at_least: float | None = None
     at_most: float | None = None
     below: float | None = None
     trend: str = ""                # up | down | "" when any trend will do
+
+    def __post_init__(self):
+        has_bound = (self.at_least, self.at_most, self.below) != (None, None, None)
+        if bool(self.metric) == bool(self.log) or bool(self.metric) != has_bound:
+            raise ValueError(f"a rule needs a log text, or a metric with a threshold: {self!r}")
+        if self.trend not in ("", "up", "down"):
+            raise ValueError(f"unknown trend '{self.trend}'")
 
     def met_by(self, reading: Reading) -> bool:
         return ((self.at_least is None or reading.last >= self.at_least)
@@ -104,7 +115,16 @@ class Status(Enum):
     UNKNOWN = "unknown"  # the agent never saw the value
 
 
-def _check_rule(rule: Rule, metric_results: list[dict[str, Reading]], log_lines: list[str]) -> tuple[Status, str]:
+def evidence_rules(fault_name: str) -> list[Rule]:
+    """The rules that confirm a fault. At least one must be a metric: logs alone can mislead."""
+    rules = [Rule(**rule) for rule in failure_modes()[fault_name]["evidence"]]
+    if not any(rule.metric for rule in rules):
+        raise ValueError(f"{fault_name} has no metric evidence, so nothing could confirm it")
+    return rules
+
+
+def _check_rule(rule: Rule, metric_results: list[dict[str, Reading]],
+                log_lines: list[str]) -> tuple[Status, str]:
     """Return whether the rule is met, and the citation or the gap."""
     if rule.log:
         hits = [line for line in log_lines if rule.log in line]
@@ -133,11 +153,12 @@ def check_evidence(action: str, trace: list[Step]) -> ActionCheck:
     for name, fault in failure_modes().items():
         if action not in fault["safe_actions"]:
             continue
-        checks = [_check_rule(Rule(**rule), metric_results, log_lines) for rule in fault["evidence"]]
+        checks = [_check_rule(rule, metric_results, log_lines) for rule in evidence_rules(name)]
         if all(status is Status.MET for status, _ in checks):
             return ActionCheck(True, f"{name} confirmed: " + "; ".join(text for _, text in checks),
-                                 actions()[action].get("confirm_first", ""))
-        gaps.append(f"{name} not confirmed: " + "; ".join(text for status, text in checks if status is not Status.MET))
+                               actions()[action].get("confirm_first", ""))
+        missing = [text for status, text in checks if status is not Status.MET]
+        gaps.append(f"{name} not confirmed: " + "; ".join(missing))
         # One reading that rules the fault out settles it, whatever else is unknown.
         needs_data |= all(status is not Status.UNMET for status, _ in checks)
     return ActionCheck(False, " | ".join(gaps) or f"no runbook lists {action} as a safe action",
@@ -167,4 +188,4 @@ def review(proposal: dict, trace: list[Step]) -> Decision:
     check = check_action(action, trace)
     if check.supported:
         return Decision(action, check.detail, check.confirm_first)
-    return Decision("gather_more" if check.needs_data else "escalate_to_neteng", check.detail)
+    return Decision(GATHER if check.needs_data else ESCALATE, check.detail)

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace as NS
 
@@ -156,3 +158,11 @@ def test_agent_uses_the_policy_by_default():
     assert checked.proposal["action"] == "rate_limit_ingress"
     assert "rx_queue_depth_pct" in checked.trace[-1].result      # the trace cites the evidence
     assert guessed.proposal["action"] == "gather_more" and guessed.stop_reason == "proposed"
+
+
+def test_policy_stands_alone():
+    """It must not need a model, the loop or the benchmark, so it can be tested and reused without them."""
+    code = ("import sys, noc_triage.agent.policy; "
+            "print([m for m in ('openai', 'faiss', 'noc_triage.agent.loop', 'noc_triage.schema') if m in sys.modules])")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "[]"

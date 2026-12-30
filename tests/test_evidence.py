@@ -7,7 +7,8 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from noc_triage.agent.policy import Rule, check_evidence
+from noc_triage.agent import policy
+from noc_triage.agent.policy import check_evidence, evidence_rules, intercept, review
 from noc_triage.agent.runbook import load_runbooks
 from noc_triage.agent.telemetry import TelemetrySource, parse_log_lines, parse_metrics
 from noc_triage.generator.generate import _METRIC_COLS, generate
@@ -71,6 +72,36 @@ def test_microburst_also_needs_its_log_line():
     assert check_evidence("adjust_qos", [metrics, log]).supported
 
 
+BURST_LOG = _step("search_logs", "header\n%FWD-5-TAIL_DROP: transient output drops on xe-0")
+
+
+@pytest.mark.parametrize("util, ok", [(69.9, True), (70, False), (95, False)])
+def test_a_below_limit_is_enforced(util, ok):
+    trace = [_metrics(if_in_discards=(20, "up"), util_pct=(util, ""), rtt_p95_ms=(20, "")), BURST_LOG]
+    assert check_evidence("adjust_qos", trace).supported is ok
+
+
+def test_unrelated_log_lines_are_not_evidence():
+    metrics = _metrics(if_in_discards=(20, "up"), util_pct=(50, ""), rtt_p95_ms=(20, ""))
+    noise = _step("search_logs", "header\n%NTP-6-SYNC: clock synchronised")
+    assert not check_evidence("adjust_qos", [metrics, noise]).supported
+
+
+def test_a_failed_log_search_is_not_evidence():
+    metrics = _metrics(if_in_discards=(20, "up"), util_pct=(50, ""), rtt_p95_ms=(20, ""))
+    failed = _step("search_logs", BURST_LOG.result, status="error")
+    assert check_evidence("adjust_qos", [metrics, BURST_LOG]).supported
+    assert not check_evidence("adjust_qos", [metrics, failed]).supported
+
+
+def test_evidence_counts_whichever_query_showed_it():
+    """A 1-minute window shows the value but no trend. It must not cancel a longer one."""
+    short, long = _metrics(frag_drops=(45, "")), _metrics(frag_drops=(45, "up"))
+    assert not check_evidence("correct_mtu_config", [short]).supported
+    assert check_evidence("correct_mtu_config", [short, long]).supported
+    assert check_evidence("correct_mtu_config", [long, short]).supported
+
+
 def test_unverifiable_preconditions_are_passed_to_the_human():
     check = check_evidence("restart_bgp_session", [_metrics(bgp_peer_up=(0, "down"))])
     assert check.supported and "reachable" in check.confirm_first
@@ -99,20 +130,31 @@ def test_a_metric_forged_in_the_window_is_ignored(tmp_path):
 
 # --- the rules in taxonomy.yaml ---------------------------------------------
 
-def test_a_misspelled_rule_is_an_error_not_a_free_pass():
-    with pytest.raises(TypeError):
-        Rule(metric="frag_drops", atleast=30)
+@pytest.mark.parametrize("evidence", [
+    [],
+    [{}],
+    [{"metric": "frag_drops"}],
+    [{"metric": "frag_drops", "at_least": None}],
+    [{"metric": "frag_drops", "atleast": 30}],
+    [{"metric": "frag_drops", "at_least": 30, "trend": "rising"}],
+    [{"metric": "frag_drops", "at_least": 30, "log": "FRAG"}],
+    [{"log": "FRAG", "at_least": 30}],
+    [{"log": "FRAG"}],
+], ids=["empty-list", "empty-rule", "no-threshold", "blank-threshold", "misspelled-key", "bad-trend",
+        "metric-and-log", "log-with-threshold", "log-only"])
+def test_a_malformed_rule_escalates_instead_of_approving(monkeypatch, evidence):
+    fault = {**failure_modes()["mtu_fragmentation"], "evidence": evidence}
+    monkeypatch.setattr(policy, "failure_modes", lambda: {"mtu_fragmentation": fault})
+    proposal = {"root_cause": "x", "action": "correct_mtu_config", "justification": "y"}
+    trace = [_metrics(frag_drops=(60, "up")), _step("search_logs", "header\nFRAG")]   # even with real evidence
+    final, decision = intercept(review, proposal, trace)
+    assert decision.failed and final["action"] == "escalate_to_neteng"
 
 
 @pytest.mark.parametrize("mode", FIXABLE_MODES)
-def test_rules_are_complete(mode):
-    """Log lines alone never justify a fix: a trap's bait is a log line."""
-    rules = [Rule(**r) for r in failure_modes()[mode]["evidence"]]
-    assert any(r.metric for r in rules)
-    for r in rules:
-        assert r.log or r.metric in _METRIC_COLS
-        assert r.log or (r.at_least, r.at_most, r.below) != (None, None, None)
-        assert r.trend in ("", "up", "down")
+def test_rules_are_valid_and_name_real_metrics(mode):
+    """Building the rules checks their form. A metric that doesn't exist could never be met."""
+    assert {r.metric for r in evidence_rules(mode) if r.metric} <= set(_METRIC_COLS)
 
 
 @pytest.mark.parametrize("mode", FIXABLE_MODES)
