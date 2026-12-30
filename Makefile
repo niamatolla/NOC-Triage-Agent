@@ -26,8 +26,8 @@ replay:            ## rerun the benchmark from the saved replies (no model neede
 	python -m noc_triage.eval.runner --replay --out runs/replay.json
 score:             ## score the last eval run against always-escalate (no model needed)
 	python -m noc_triage.eval.scorer
-report:            ## write results/report.md and its 2 charts from the last eval run (no model needed)
-	python -m noc_triage.eval.report
+report: replay     ## write results/: scores from the saved replies, latency from the live run they were recorded in
+	python -m noc_triage.eval.report runs/replay.json --latency-from runs/eval.json
 gate: replay       ## what CI runs: replay, report, then fail if a score is past its limit (no model needed)
 	python -m noc_triage.eval.report runs/replay.json --out runs/report
 	python -m noc_triage.eval.gate runs/replay.json
