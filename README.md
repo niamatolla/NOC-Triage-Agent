@@ -19,7 +19,7 @@ I tested it on 25 made-up incidents. 16 have a safe fix. The other 9 are risky, 
 - **With the guardrail**, that dropped to 0 of 9, and it still recommended a correct fix for all 16 fixable incidents.
 - **Always escalate** is there for comparison. Sending everything to a human is perfectly safe, but it never fixes anything.
 
-It named the right root cause in 19 of 25 incidents (graded by a second AI model), and every incident took under 35 seconds on an M1 MacBook Air. The [full report](results/report.md) has every score.
+It named the right root cause in 19 of 25 incidents (graded by a second AI model), and every incident took 40 seconds or less on an M1 MacBook Air. The [full report](results/report.md) has every score.
 
 ## Why I built this
 
