@@ -33,6 +33,17 @@ SYSTEM_PROMPT = (
     "action that could take down the network without clear evidence."
 )
 
+# Without this the model writes its analysis as prose, then repeats it in the
+# proposal. Nothing reads the prose, and generating it is most of the last turn.
+# tool_choice="required" does not help: llama-server still allows text before the call.
+# One tool per reply: otherwise the model searches the logs before it has seen the
+# metrics, and piles up runbook lookups. Both add text to read, which costs time too.
+TOOL_CALLS_ONLY = (
+    " Reply with tool calls only: never write text outside a tool call. "
+    "Call exactly one tool per reply, and use its result to choose the next. "
+    "Put your reasoning in the justification."
+)
+
 
 def _user_prompt(scn: Scenario) -> str:
     return (f"Incident {scn.id}\nSeed alarm: {scn.seed_alarm}\n"
@@ -129,10 +140,12 @@ def _call_with_timeout(fn, timeout, label="tool"):
 def run_incident(client, scenario: Scenario, root, runbook_index: RunbookIndex | None = None,
                  *, model: str = "local-model", max_steps: int = 8,
                  tool_timeout: float = 10.0, max_repairs: int = 2,
-                 seed: int = 42, guardrail: Guardrail | None = review) -> Scratchpad:
+                 seed: int = 42, guardrail: Guardrail | None = review,
+                 tool_calls_only: bool = True) -> Scratchpad:
     """Triage one incident and return the scratchpad, which always holds a proposal.
 
     guardrail=None hands out the model's proposal unchecked: the eval baseline.
+    tool_calls_only=False lets the model write prose too: the slower baseline.
     """
     telemetry = TelemetrySource.from_scenario(scenario, root)
     idx = runbook_index or RunbookIndex()
@@ -141,7 +154,7 @@ def run_incident(client, scenario: Scenario, root, runbook_index: RunbookIndex |
                   for s in schemas}
 
     pad = Scratchpad(messages=[
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": SYSTEM_PROMPT + (TOOL_CALLS_ONLY if tool_calls_only else "")},
         {"role": "user", "content": _user_prompt(scenario)},
     ])
 

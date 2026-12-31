@@ -2,10 +2,12 @@
 
     python -m noc_triage.eval.report                        # reports runs/eval.json
     python -m noc_triage.eval.report runs/replay.json --out runs/report
-    python -m noc_triage.eval.report runs/replay.json --latency-from runs/eval.json
+    python -m noc_triage.eval.report runs/replay.json --latency-from eval_data/timing/live.json \
+        --before eval_data/timing/before.json
 
 A replay calls no model, so it has no latency of its own. --latency-from takes it
-from the live run that the recording was made from.
+from the live run that the recording was made from. --before adds a comparison with
+a live run made before the model-time optimization.
 
 Never calls a model: actions are scored in code and root causes use the saved
 judge verdicts. The same run always gives the same report.
@@ -71,6 +73,24 @@ def guardrail_time(turns: list[dict]) -> str:
     if slowest is None:
         return "n/a"
     return "under 1 ms" if slowest < 1 else f"{slowest:.0f} ms"
+
+
+def speed_rows(before: tuple[list[dict], list[dict]], after: tuple[list[dict], list[dict]]) -> list[list[str]]:
+    """Each argument is a live run's records and turns. Failed runs and unknown tokens are refused:
+    either would make one side look faster or cheaper than it was."""
+    def measure(records, turns):
+        if any(r["status"] != "ok" for r in records):
+            raise ValueError("can't compare speed: a run has failed incidents")
+        if any(t["prompt_tokens"] is None or t["completion_tokens"] is None for t in turns):
+            raise ValueError("can't compare speed: a run has unknown token counts")
+        seconds, generated = [r["seconds"] for r in records], sum(t["completion_tokens"] for t in turns)
+        return [percentile(seconds, 0.50), percentile(seconds, 0.95), max(seconds), generated / len(records),
+                (generated + sum(t["prompt_tokens"] for t in turns)) / len(records)]
+
+    names = [("Latency p50", "{:.1f} s"), ("Latency p95", "{:.1f} s"), ("Slowest incident", "{:.1f} s"),
+             ("Tokens generated", "{:,.0f}"), ("Total tokens, prompt included", "{:,.0f}")]
+    return [[name, form.format(old), form.format(new), f"{new / old - 1:+.0%}"]
+            for (name, form), old, new in zip(names, measure(*before), measure(*after))]
 
 
 def same_replies(turns: list[dict], other: list[dict]) -> bool:
@@ -180,6 +200,28 @@ def _guardrail_changes(off: list[dict], on: list[dict], truths: dict[str, Ground
     return table
 
 
+def _optimization(before: tuple[dict, list[dict], list[dict]], live: tuple[dict, list[dict], list[dict]],
+                  truths: dict[str, GroundTruth], before_verdicts: dict[str, Verdict],
+                  verdicts: dict[str, Verdict]) -> str:
+    """Speed and quality side by side: a faster agent that gives worse answers is not an improvement."""
+    rows = speed_rows(before[1:], live[1:])
+    old, new = score(before[1], truths), score(live[1], truths)
+    for key, name in (("correct_fix", "Correct-fix rate"), ("over_action", "Over-action rate")):
+        rows.append([name, str(old[key]), str(new[key]), ""])
+    rows.append(["Root-cause accuracy (LLM judge)",
+                 *(str(Rate(sum(v.correct for v in vs.values()), len(vs))) for vs in (before_verdicts, verdicts)), ""])
+    return "\n\n".join([
+        "Nearly all the time goes to the model, not the tools. It used to write its analysis as text, then repeat it "
+        "in the proposal. Nothing read the text. The prompt now asks for tool calls only, one per reply.",
+        _table(["Per incident", "Before", "After", "Change"], rows),
+        "- Both are live runs on the same machine, seed and incidents, with the guardrail on.\n"
+        "- Total tokens count the whole prompt again on every turn. The server caches most of it, so generated "
+        "tokens cost far more time. An API that bills every token would save less.\n"
+        "- The prompt was tuned on these same incidents, so expect a smaller gain on new ones.\n"
+        f"- With {len(live[1])} incidents, p95 is the second-slowest one or close to it, so it moves from run to run.",
+    ])
+
+
 def _limits(off: dict[str, Rate]) -> str:
     """What these numbers do not prove."""
     totals = [("the correct-fix rate", off["correct_fix"].total), ("the over-action rate", off["over_action"].total)]
@@ -195,8 +237,11 @@ def _limits(off: dict[str, Rate]) -> str:
 
 def render_report(config: dict, records: list[dict], turns: list[dict], truths: dict[str, GroundTruth],
                   verdicts: dict[str, Verdict], agreement: Agreement, judge_model: str,
-                  live: tuple[dict, list[dict], list[dict]] | None = None) -> str:
-    """live: config, records and turns of the live run to take latency from, if this run is a replay."""
+                  live: tuple[dict, list[dict], list[dict]] | None = None,
+                  before: tuple[dict, list[dict], list[dict]] | None = None,
+                  before_verdicts: dict[str, Verdict] | None = None) -> str:
+    """live: config, records and turns of the live run to take latency from, if this run is a replay.
+    before: the same for a live run made before the optimization, compared with live."""
     unguarded = without_guardrail(records, turns)
     off, on, baseline = (score(run, truths) for run in (unguarded, records, always_escalate(records)))
     mode = config.get("mode", "live")
@@ -244,6 +289,8 @@ def render_report(config: dict, records: list[dict], turns: list[dict], truths: 
         "## Cost",
         _table(["Per incident", "Agent"], [list(row) for row in cost]),
         cost_note,
+        *(["## Cutting the model's time", _optimization(before, live, truths, before_verdicts, verdicts)]
+          if before and live else []),
         "## Incidents to look at",
         _table(["Incident", "Scenario", "Action", "Outcome", "Root cause"], failures) if failures else "None.",
     ]
@@ -262,7 +309,10 @@ def main() -> None:
     ap.add_argument("run", nargs="?", type=Path, default=REPO / "runs" / "eval.json")
     ap.add_argument("--out", type=Path, default=REPO / "results", help="folder for report.md and charts/")
     ap.add_argument("--latency-from", type=Path, metavar="RUN", help="live run that a replay was recorded in")
+    ap.add_argument("--before", type=Path, metavar="RUN", help="live run made before the optimization")
     args = ap.parse_args()
+    if args.before and not args.latency_from:
+        ap.error("--before needs --latency-from, because a replay has no speed to compare")
 
     truths = {s.id: s.ground_truth for s in load_benchmark(REPO / "scenarios")}
     judge = CachedJudge(None, get_judge_settings().model, CACHE, offline=True)
@@ -274,8 +324,12 @@ def main() -> None:
         if live and not same_replies(turns, live[2]):
             raise ValueError(f"the model's replies in {args.latency_from} differ from {args.run}, so its latency "
                              "does not apply. Run `make record` to make them match.")
+        before = load_with_turns(args.before) if args.before else None
+        if before and any(live[0][k] != before[0][k] for k in ("model", "seed", "planned", "guardrail")):
+            raise ValueError(f"{args.before} and {args.latency_from} used different settings, so they can't be compared")
         page = render_report(config, records, turns, truths, judge_run(records, truths, judge),
-                             check_judge(load_labels(LABELS), judge), judge.model, live)
+                             check_judge(load_labels(LABELS), judge), judge.model, live, before,
+                             judge_run(before[1], truths, judge) if before else None)
     except FileNotFoundError as e:
         raise SystemExit(f"{e.filename} not found. Run `make eval` or `make replay` first.")
     except (ValueError, CacheMiss) as e:

@@ -7,6 +7,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
+from noc_triage.agent.loop import SYSTEM_PROMPT, TOOL_CALLS_ONLY
 from noc_triage.eval.runner import load_benchmark, run_benchmark
 
 REPO = Path(__file__).resolve().parents[1]
@@ -57,7 +58,8 @@ def test_empty_benchmark_is_rejected(tmp_path):
 
 def test_results_and_config_are_saved(tmp_path):
     _, records, saved = _run(tmp_path, [_reply(("propose_remediation", PROPOSE))], ["inc-100"])
-    assert saved["config"] == {"model": "m", "seed": 7, "planned": 1, "mode": "live", "guardrail": True}
+    assert saved["config"] == {"model": "m", "seed": 7, "planned": 1, "mode": "live", "guardrail": True,
+                               "tool_calls_only": True}
     assert saved["incidents"] == records
     assert records[0]["status"] == "ok"
 
@@ -73,6 +75,19 @@ def test_guardrail_is_on_by_default_and_can_be_turned_off(tmp_path):
 def test_seed_and_zero_temperature_reach_the_model(tmp_path):
     client, _, _ = _run(tmp_path, [_reply(("propose_remediation", PROPOSE))], ["inc-100"])
     assert client.requests[0]["seed"] == 7 and client.requests[0]["temperature"] == 0
+
+
+def test_tool_calls_only_is_on_by_default_and_changes_only_the_system_prompt(tmp_path):
+    """Off must send exactly the old request, so the slower baseline can still be measured."""
+    reply = lambda: [_reply(("propose_remediation", PROPOSE))]
+    off_client, _, off = _run(tmp_path, reply(), ["inc-100"], tool_calls_only=False)
+    on_client, _, on = _run(tmp_path, reply(), ["inc-100"])
+    before, after = off_client.requests[0], on_client.requests[0]
+    assert before["messages"][0]["content"] == SYSTEM_PROMPT
+    assert after["messages"][0]["content"] == SYSTEM_PROMPT + TOOL_CALLS_ONLY
+    assert after["messages"][1] == before["messages"][1]
+    assert {k: v for k, v in after.items() if k != "messages"} == {k: v for k, v in before.items() if k != "messages"}
+    assert (off["config"]["tool_calls_only"], on["config"]["tool_calls_only"]) == (False, True)
 
 
 def test_failed_run_is_an_error_and_the_job_continues(tmp_path):
