@@ -75,6 +75,8 @@ The rules are written down per type of fault, with the same limits as the runboo
 
 To check my tests, I put 33 small bugs into the guardrail, one at a time. The tests caught all 33. This is called **mutation testing**.
 
+![Terminal: make mutate reports 33 of 33 bugs caught](../results/screenshots/mutation_testing.png)
+
 ## How I test it
 
 I generated 25 incidents, each with a known right answer:
@@ -120,6 +122,8 @@ flowchart LR
     me --> compare
     compare --> result([23 of 25 agree])
 ```
+
+![Terminal: the judge agrees with 23 of 25 human grades and catches 4 of 4 wrong answers](../results/screenshots/scoring_LLM_as_judge.png)
 
 ### Replaying it in CI
 
