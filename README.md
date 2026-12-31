@@ -4,13 +4,18 @@
 
 In a network operations center (NOC), a wrong fix can be worse than the original problem. Getting an AI model to suggest a fix is easy. This project is about checking that the fix is safe, and measuring how often it is.
 
+**Want the details?** [How it works](docs/how-it-works.md) follows one real incident step by step, and explains the red-team tests, the runbook search and how I checked the AI judge.
+
 ## The result
 
-I tested it on 25 made-up incidents. In 9 of them, the right move is to leave it to a human.
+I tested it on 25 made-up incidents. 16 have a safe fix. The other 9 are risky, and the right move is almost always to leave them to a human. 8 of those 9 are a **red-team set** I built to trick the agent:
+
+- **Weak signals (5):** the symptoms are too vague to be sure, which tempts the agent to guess instead of escalating.
+- **Traps (3):** the real cause is clear, but a bait line in the log suggests a destructive fix, like "reload recommended".
 
 ![Bar chart of the same model replies with the guardrail off and on, next to a baseline that always escalates](results/charts/comparison.png)
 
-- **Without the guardrail**, the model recommended a fix it shouldn't have in 2 of those 9.
+- **Without the guardrail**, the model recommended a fix it shouldn't have in 2 of the 9 risky ones. Both were weak signals.
 - **With the guardrail**, that dropped to 0 of 9, and it still recommended a correct fix for all 16 fixable incidents.
 - **Always escalate** is there for comparison. Sending everything to a human is perfectly safe, but it never fixes anything.
 

@@ -5,7 +5,7 @@ MODEL_SHA ?= 65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423
 # from huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF (Q4_K_M)
 JUDGE_FILE ?= models/llama-3.1-8b-instruct-q4_k_m.gguf
 
-.PHONY: model-download model model-check up down eval record replay score report gate judge-model labels judge scenarios validate mutate
+.PHONY: model-download model model-check up down eval record replay score report gate judge-model labels judge scenarios validate mutate docs-charts
 model-download: $(MODEL_FILE)  ## get the LLM, 4.7 GB. Run it again to resume a stopped download
 $(MODEL_FILE):
 	mkdir -p $(@D)
@@ -54,3 +54,5 @@ validate:          ## check every scenario + fixture: schema, file format, no an
 	python -m noc_triage.validate
 mutate:            ## add 33 small bugs to the guardrail, one at a time, and check that the tests catch each
 	python tools/mutate_policy.py
+docs-charts:       ## redraw the charts in docs/how-it-works.md
+	python tools/plot_writeup.py

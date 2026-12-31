@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 
 import pytest
@@ -84,3 +85,19 @@ def test_lookup_runbook_shows_model_the_safe_actions():
     out = dispatch["lookup_runbook"]({"symptom": "Receive queue saturation, packet loss, interface drops"})
     assert "rate_limit_ingress" in out
     assert "## Do NOT" in out
+
+
+def test_lexical_search_finds_the_right_runbook_for_the_agents_own_searches():
+    """The numbers in docs/how-it-works.md: first in 24 of 25 incidents, always in the top 3."""
+    index = RunbookIndex()
+    turns = (REPO / "eval_data" / "timing" / "live.traces.jsonl").read_text().splitlines()
+    ranks = {}
+    for turn in map(json.loads, turns):
+        for call in turn["calls"]:
+            if call["tool"] == "lookup_runbook":
+                fault = load_scenario(str(REPO / "scenarios" / f"{turn['id']}.yaml")).ground_truth.failure_mode
+                found = [hit.failure_mode for hit in index.search(call["args"]["symptom"], k=3)]
+                assert fault in found, turn["id"]
+                ranks[turn["id"]] = min(found.index(fault), ranks.get(turn["id"], 3))
+    assert len(ranks) == 25
+    assert sum(rank == 0 for rank in ranks.values()) >= 24
