@@ -2,23 +2,29 @@
 # (Metal GPU); Docker on macOS is CPU-only. See `make model`.
 # Both containers reach it through host.docker.internal.
 
-x-model-env: &model-env
-  OPENAI_BASE_URL: http://host.docker.internal:8080/v1
-  OPENAI_API_KEY: sk-local-noop
+x-app: &app
+  build: .
+  image: noc-triage   # one image, two jobs
+  environment:
+    OPENAI_BASE_URL: http://host.docker.internal:8080/v1
+    OPENAI_API_KEY: sk-local-noop
+  extra_hosts: ["host.docker.internal:host-gateway"]  # makes the name resolve on Linux too
 
 services:
-  #agent: FastAPI app running the hand-rolled triage loop
+  # agent: FastAPI app running the hand-rolled triage loop. Try it at localhost:8000/docs
   agent:
-    build: .
-    environment: *model-env
-    extra_hosts: ["host.docker.internal:host-gateway"]  # makes the name resolve on Linux too
-    ports: ["8000:8000"]
+    <<: *app
+    ports: ["127.0.0.1:8000:8000"]  # this machine only: the API has no login
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
 
-  #eval-runner: one-shot JOB: runs the benchmark, writes the report, exits
+  # eval-runner: one-shot JOB: runs the benchmark, saves the results, exits.
+  # Behind a profile so a plain `up` doesn't start a 13 minute benchmark.
   eval-runner:
-    build: .
+    <<: *app
     command: python -m noc_triage.eval.runner
-    environment: *model-env
-    extra_hosts: ["host.docker.internal:host-gateway"]
-    volumes: ["./runs:/app/runs"]  # report survives `--rm`
+    volumes: ["./runs:/app/runs"]  # results survive `--rm`
     profiles: ["eval"]
