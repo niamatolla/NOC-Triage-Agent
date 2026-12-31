@@ -112,14 +112,23 @@ class CachedJudge:
         tmp.replace(self.path)  # atomic, so an interrupted run can't corrupt the cache
 
 
-def judge_run(records: list[dict], truths: dict[str, GroundTruth],
-              judge: CachedJudge) -> dict[str, Verdict]:
-    """Verdict per incident. A failed run has no diagnosis, so it is wrong without asking."""
-    return {
-        r["id"]: judge.root_cause_correct(truths[r["id"]].root_cause, r["proposal"]["root_cause"])
-        if r["status"] == "ok" else Verdict(False, "the run failed")
-        for r in records
-    }
+def judge_run(records: list[dict], truths: dict[str, GroundTruth], judge: CachedJudge, *,
+              allow_ungraded: bool = False) -> dict[str, Verdict]:
+    """Verdict per incident. A failed run has no diagnosis, so it is wrong without asking.
+
+    allow_ungraded leaves out answers with no saved verdict instead of raising.
+    """
+    verdicts = {}
+    for r in records:
+        if r["status"] != "ok":
+            verdicts[r["id"]] = Verdict(False, "the run failed")
+            continue
+        try:
+            verdicts[r["id"]] = judge.root_cause_correct(truths[r["id"]].root_cause, r["proposal"]["root_cause"])
+        except CacheMiss:
+            if not allow_ungraded:
+                raise
+    return verdicts
 
 
 # --- checking the judge against a human ---

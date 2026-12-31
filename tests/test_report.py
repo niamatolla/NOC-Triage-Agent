@@ -167,6 +167,27 @@ def test_unjudged_diagnosis_stops_the_report(cli, tmp_path):
     assert not (tmp_path / "report.md").exists()
 
 
+def test_ungraded_diagnoses_are_left_out_and_named(cli, tmp_path):
+    """What `make eval` does: a new wording must not cost the user the whole report."""
+    run = tmp_path / "run.json"
+    cli(runner, "--replay", "--only", "inc-100", "inc-105", "--out", run)
+    saved = json.loads(run.read_text())
+    saved["incidents"][0]["proposal"]["root_cause"] = "never judged"
+    run.write_text(json.dumps(saved))
+    cli(report, run, "--out", tmp_path, "--allow-ungraded")
+    text = (tmp_path / "report.md").read_text()
+    assert "not graded for 1 of 2 incidents (inc-100)" in text
+    assert "| Root-cause accuracy (LLM judge) | higher | 0/1 (0%) | 0/1 (0%) | n/a |" in text   # inc-105 is wrong
+    assert "| Correct-fix rate | higher | 1/1 (100%)" in text                                   # still scored
+
+
+def test_an_ungraded_diagnosis_is_never_called_right_or_wrong():
+    text = page([rec("inc-100", "rate_limit_ingress"), rec("inc-105", "adjust_qos")], {})
+    listed = text.split("## Incidents to look at")[1]
+    assert "inc-100" not in listed and "| over action | not graded |" in listed
+    assert "| Root-cause accuracy (LLM judge) | higher | n/a | n/a | n/a |" in text
+
+
 def test_a_run_without_the_guardrail_is_refused(cli, tmp_path):
     cli(runner, "--replay", "--no-guardrail", "--out", tmp_path / "off.json")
     with pytest.raises(SystemExit, match="without the guardrail"):

@@ -18,7 +18,7 @@ up:                ## start the agent container (run `make model` first, in anot
 	docker compose up --build
 down:
 	docker compose down
-eval:              ## run the one-shot benchmark job (run `make model` first, in another terminal)
+eval:              ## run the benchmark in Docker, about 13 min, and write runs/eval-report/report.md (run `make model` first, in another terminal)
 	docker compose run --rm --build eval-runner
 record:            ## run the benchmark natively and save the model's replies (needs `make model`)
 	python -m noc_triage.eval.runner --record
